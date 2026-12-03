@@ -470,8 +470,11 @@ function paintWater() {
       }
       // where a breath of wind touches down the surface is rough: a paler band that shows only the sky's average
       const wind = z > 45 ? sstep(0.60, 0.74, fbm(nWind, wx / 520 + 1.7, z / 70, 3)) * sstep(45, 120, z) : 0;
-      const lev = 0.55 + 2.3 * wind + sstep(250, 1100, z) * 0.5;
-      mirror(x + sxl * F * 0.5, Math.max(d + 2 * F * sz, 0), lev);
+      // the mirror of the far mountain is softened a little more: its fine snow gullies would otherwise be pulled into
+      // feathers by the ripples near the shore
+      const far = sstep(0.0, 120.0, d - 2 * (HY + 80 - ys));
+      const lev = 0.55 + 2.3 * wind + sstep(250, 1100, z) * 0.5 + 1.15 * far;
+      mirror(x + sxl * F * 0.5 * (1 - 0.4 * far), Math.max(d + 2 * F * sz * (1 - 0.7 * far), 0), lev);
       let rr = refl[0], rg = refl[1], rb = refl[2];
       if (wind > 0) { mirror(x, d * 0.35 + 150, 3); rr = mix(rr, refl[0] * 1.04, wind * 0.6); rg = mix(rg, refl[1] * 1.04, wind * 0.6); rb = mix(rb, refl[2] * 1.04, wind * 0.6); }
       // Fresnel: grazing rays mirror, steep ones look in
@@ -511,12 +514,13 @@ function paintBank() {
     const yb = bankRow[x], u = (x - W / 2) / F;
     for (let y = Math.max(Math.floor(yb), 0); y < H; y++) {
       const z = F * (EYE - 0.22) / (y + 0.5 - HY), wx = u * z, back = y - yb;         // pixels in from the water's edge
-      const wob = (nBank(wx / 0.5 + 3, z / 0.5) - 0.5) * 0.5, big = 0.07 + 0.07 * nBank(wx / 1.3 + 8, z / 1.3);
+      const wob = (nBank(wx / 0.5 + 3, z / 0.5) - 0.5) * 0.25, big = 0.10;   // one scale: a size that varies by place would warp the cells into rings
       voronoi(wx / big + wob, z / big - wob, 31);
-      let tone = 0.6 + 0.8 * vId, gap = sstep(0.0, 0.2, vE);
+      const rows = big / (z * z / (F * (EYE - 0.22))), detail = sstep(1.6, 5.0, rows);   // how many pixel rows a pebble covers
+      let tone = mix(1.0, 0.6 + 0.8 * vId, 0.4 + 0.6 * detail), gap = mix(0.82, sstep(0.0, 0.2, vE), detail);
       // each pebble is a little dome: lit on the side toward the Sun
       const nx = clamp(vX * 1.7, -0.9, 0.9), nz = clamp(vY * 1.7, -0.9, 0.9), ny = Math.sqrt(Math.max(1 - nx * nx - nz * nz, 0.05));
-      let nd = clamp(nx * SUN[0] + ny * SUN[1] + nz * SUN[2], 0, 1);
+      let nd = mix(0.22, clamp(nx * SUN[0] + ny * SUN[1] + nz * SUN[2], 0, 1), detail);
       const warm = vId > 0.7 ? 1 : 0;
       let r = (0.20 + 0.06 * warm) * tone, g = 0.185 * tone, b = (0.165 - 0.03 * warm) * tone;
       const sand = sstep(0.45, 0.7, fbm(nBank, wx / 0.7, z / 0.7, 3));
@@ -670,67 +674,210 @@ function fissures(pts, r, dark, n) {                                 // bark cra
   }
 }
 
-function paintPine() {
-  const r = rng('pine');
-  const upper = { c: [126, 66, 42], plate: 16, seed: 3.7, fissure: 0.25, strips: 25 };   // a red pine: orange bark high up
-  const lower = { c: [84, 62, 52], plate: 20, seed: 8.2, fissure: 0.3, strips: 29 };     // grey and deeply cut at the foot
-  const bough = { c: [110, 60, 40], plate: 8, seed: 5.5, fissure: 0.2, strips: 9 };
-  const j = () => (r() - 0.5);
-  const trunk = curve([30 + j() * 24, 1100], [165 + j() * 30, 800], [200 + j() * 30, 470], [130 + j() * 40, -30], 70, 30, 200);
-  const tufts = [], limbs = [], twigs = [];
-  // boughs leave the trunk, sag and lift at the tip; twigs along them end in bursts of needles
-  const starts = [[0.50, 1, 430], [0.58, -1, 170], [0.66, 1, 400], [0.76, 1, 320], [0.84, -1, 190], [0.92, 1, 280]];
-  for (const [t, dir, len] of starts) {
-    const p = trunk[Math.round(t * 200)], L = len * (0.85 + 0.3 * r());
-    const end = [p[0] + dir * L, p[1] - 40 - 60 * r() + (dir > 0 ? 24 : 0)];
-    const c = curve([p[0], p[1]], [p[0] + dir * L * 0.3, p[1] - 70 - 40 * r()], [p[0] + dir * L * 0.7, end[1] + 10 + 50 * r()], end, p[2] * 0.36, 2.5, 60);
-    limbs.push(c);
-    const n = Math.round(L / 5.5);
+// ---------------------------------------------------------------- the pine: wood as swept tubes, needles in pads
+// A Japanese red pine leaning out over the shore. The trunk and boughs are tubes swept along Catmull-Rom centre
+// lines and drawn pixel by pixel: each pixel knows how far it is along the wood and how far round it, so bark
+// plates, fissures and the light all follow the limb. The foliage is the cloud-pruned habit of these pines:
+// flat-topped pads of needle tufts on the ends of the boughs, seen from below, dark inside, lit at the rim.
+const toScreen = (v) => { v *= 1.12; v = v / (1 + v * 0.42) * 1.26; return LUT[v <= 0 ? 0 : v >= 1 ? 4096 : (v * 4096) | 0]; };
+function catmull(nodes, step) {                                       // a smooth centre line through (x, y, r) nodes
+  const P = [nodes[0], ...nodes, nodes[nodes.length - 1]], out = [];
+  for (let i = 1; i < P.length - 2; i++) {
+    const a = P[i - 1], b = P[i], c = P[i + 1], d = P[i + 2];
+    const n = Math.max(2, Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / step));
     for (let k = 0; k < n; k++) {
-      const q = c[Math.min(60, Math.round((0.20 + 0.80 * Math.pow((k + r()) / n, 0.8)) * 60))];
-      // a twig: up and outward, sometimes forked, with a burst at each end and one or two along it
-      const tl = 12 + 50 * r() * (0.4 + r()), ta = -Math.PI / 2 + dir * (0.25 + 0.8 * r()) * (r() < 0.85 ? 1 : -1);
-      const tx = q[0] + Math.cos(ta) * tl, ty = q[1] + Math.sin(ta) * tl;
-      twigs.push([q[0], q[1], tx, ty, Math.max(0.8, q[2] * 0.4)]);
-      tufts.push([tx, ty, r()]);
-      if (r() < 0.6) tufts.push([mix(q[0], tx, 0.55) + j() * 8, mix(q[1], ty, 0.55) + j() * 6, r()]);
-      if (r() < 0.5) { const fa = ta + (r() - 0.5) * 1.6, fl = tl * (0.4 + 0.5 * r()); twigs.push([tx, ty, tx + Math.cos(fa) * fl, ty + Math.sin(fa) * fl, 0.8]); tufts.push([tx + Math.cos(fa) * fl, ty + Math.sin(fa) * fl, r()]); }
+      const t = k / n, t2 = t * t, t3 = t2 * t;
+      const f = (p, q, s, u) => 0.5 * (2 * q + (s - p) * t + (2 * p - 5 * q + 4 * s - u) * t2 + (3 * q - p - 3 * s + u) * t3);
+      out.push([f(a[0], b[0], c[0], d[0]), f(a[1], b[1], c[1], d[1]), Math.max(0.6, f(a[2], b[2], c[2], d[2]))]);
     }
   }
-  ctx.lineCap = 'round';
-  // needles in pairs, a burst at the end of each twig. Against the light they are nearly black;
-  // the ones that reach up and to the left catch the Sun
-  const burst = (x, y, k, pass) => {
-    const n = 26, len = 15 + 9 * k;
-    for (let m = 0; m < n; m++) {
-      const an = -Math.PI / 2 + (r() - 0.5) * 4.6, l = len * (0.55 + 0.6 * r());
-      const upL = clamp(-Math.sin(an) * 0.7 - Math.cos(an) * 0.6, 0, 1);
-      const lit = upL > 0.55 && r() < 0.5;
-      if ((pass === 1) !== lit) continue;
-      const g = 0.25 + 0.75 * r();
-      ctx.lineWidth = 0.75 + 0.35 * r();
-      ctx.strokeStyle = lit ? rgb(96 + 70 * g, 104 + 50 * g, 40 + 20 * g, 0.9) : rgb(8 + 22 * g, 17 + 30 * g, 14 + 14 * g, 0.95);
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + Math.cos(an) * l * 0.5, y + Math.sin(an) * l * 0.5 + 1.5, x + Math.cos(an) * l, y + Math.sin(an) * l + 3); ctx.stroke();
+  out.push(nodes[nodes.length - 1].slice());
+  return out;
+}
+// Rasterise one tube into the image: for every pixel near the centre line, the nearest point on it (run along,
+// v across from -1 to 1), then shade(run, v, radius, tangent) gives linear colour; coverage gives the soft edge.
+function sweptTube(img, pts, shade) {
+  const d = img.data;
+  let x0 = W, y0 = H, x1 = 0, y1 = 0;
+  for (const p of pts) { x0 = Math.min(x0, p[0] - p[2]); x1 = Math.max(x1, p[0] + p[2]); y0 = Math.min(y0, p[1] - p[2]); y1 = Math.max(y1, p[1] + p[2]); }
+  x0 = Math.max(0, Math.floor(x0) - 2); y0 = Math.max(0, Math.floor(y0) - 2); x1 = Math.min(W - 1, Math.ceil(x1) + 2); y1 = Math.min(H - 1, Math.ceil(y1) + 2);
+  if (x1 < x0 || y1 < y0) return;
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1, n = bw * bh;
+  const best = new Float32Array(n).fill(9), vv = new Float32Array(n), ru = new Float32Array(n), rr = new Float32Array(n);
+  const cov = new Float32Array(n), tx = new Float32Array(n), ty = new Float32Array(n);
+  let run = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy, L = Math.sqrt(L2) || 1e-6;
+    const rmax = Math.max(a[2], b[2]) + 2;
+    const sx0 = Math.max(x0, Math.floor(Math.min(a[0], b[0]) - rmax)), sx1 = Math.min(x1, Math.ceil(Math.max(a[0], b[0]) + rmax));
+    const sy0 = Math.max(y0, Math.floor(Math.min(a[1], b[1]) - rmax)), sy1 = Math.min(y1, Math.ceil(Math.max(a[1], b[1]) + rmax));
+    for (let y = sy0; y <= sy1; y++) for (let x = sx0; x <= sx1; x++) {
+      const px = x + 0.5 - a[0], py = y + 0.5 - a[1];
+      const t = clamp((px * dx + py * dy) / (L2 || 1e-6), 0, 1);
+      const r = mix(a[2], b[2], t), off = (dx * py - dy * px) / L, along = (px * dx + py * dy) / L;
+      const dist = t <= 0 || t >= 1 ? Math.hypot(px - t * dx, py - t * dy) : Math.abs(off);
+      const q = dist / r, k = (y - y0) * bw + (x - x0);
+      if (q < best[k]) {
+        best[k] = q; vv[k] = clamp(off / r, -1, 1); ru[k] = run + clamp(along, 0, L); rr[k] = r;
+        cov[k] = clamp(r - dist + 0.5, 0, 1); tx[k] = dx / L; ty[k] = dy / L;
+      }
     }
+    run += L;
+  }
+  const c = [0, 0, 0];
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const k = (y - y0) * bw + (x - x0);
+    if (cov[k] <= 0) continue;
+    shade(ru[k], vv[k], rr[k], tx[k], ty[k], x, y, c);
+    const o = (y * W + x) * 4, a = cov[k];
+    d[o] = mix(d[o], toScreen(c[0]), a); d[o + 1] = mix(d[o + 1], toScreen(c[1]), a); d[o + 2] = mix(d[o + 2], toScreen(c[2]), a);
+  }
+}
+// light on a round limb: v across it, (tx, ty) its direction on the screen. The Sun is low, to the left and a
+// little beyond the scene, so wood facing us is in shade and only its left flank is lit.
+function limbLight(v, tx, ty, bump, out) {
+  const nx = -ty, ny = tx, w = Math.sqrt(Math.max(0, 1 - v * v));
+  const Nx = v * nx + bump * 0.35, Ny = -v * ny, Nz = -w;              // world: x right, y up, z into the scene
+  const sun = Math.max(0, Nx * SUN[0] + Ny * SUN[1] + Nz * SUN[2]);
+  const sky = 0.62 + 0.38 * Ny + 0.22 * Math.max(0, -Ny);                // the sky above, and the bright lake below
+  out[0] = SUNCOL[0] * sun * 0.9 + SKYAMB[0] * sky; out[1] = SUNCOL[1] * sun * 0.9 + SKYAMB[1] * sky; out[2] = SUNCOL[2] * sun * 0.9 + SKYAMB[2] * sky;
+  return sun;
+}
+function paintPine() {
+  const r = rng('pine'), nB = makeNoise(rng('pinebark')), j = (s) => (r() - 0.5) * s;
+  const img = ctx.getImageData(0, 0, W, H);
+  // the trunk: in from the lower left, leaning out, a kink where a leader was lost, then up out of the frame
+  const trunk = catmull([[30 + j(16), 1110, 46], [92 + j(14), 960, 42], [152 + j(14), 800, 37], [188 + j(10), 640, 32], [176 + j(12), 500, 28],
+                         [138 + j(14), 380, 25], [132 + j(12), 270, 23], [168 + j(14), 140, 21], [176 + j(16), 30, 19], [160, -40, 18]], 3);
+  const along = [0];
+  for (let i = 1; i < trunk.length; i++) along.push(along[i - 1] + Math.hypot(trunk[i][0] - trunk[i - 1][0], trunk[i][1] - trunk[i - 1][1]));
+  const atY = (yy) => { let best = 0; for (let i = 0; i < trunk.length; i++) if (Math.abs(trunk[i][1] - yy) < Math.abs(trunk[best][1] - yy)) best = i; return trunk[best]; };
+  // boughs: out from the trunk, a sag, then the tip lifts to carry its pad. [height, side, reach, lift]
+  const boughs = [[585, 1, 330, -55], [455, 1, 430, -85], [350, -1, 190, -40], [235, 1, 330, -70], [120, 1, 250, -60], [40, -1, 170, -35], [-5, 1, 170, -25]];
+  const limbs = [], pads = [];
+  for (const [hy, side, reach, lift] of boughs) {
+    const base = atY(hy + j(20)), R = reach * (0.9 + 0.2 * r()), w0 = base[2] * (0.42 + 0.08 * r());
+    const nodes = [[base[0] - side * base[2] * 0.3, base[1] + 4, w0], [base[0] + side * R * 0.22, base[1] + 18 + j(14), w0 * 0.78],
+                   [base[0] + side * R * 0.55, base[1] + 26 + j(20), w0 * 0.55], [base[0] + side * R * 0.82, base[1] + lift * 0.4 + j(16), w0 * 0.38],
+                   [base[0] + side * R, base[1] + lift + j(14), w0 * 0.26]];
+    const c = catmull(nodes, 3);
+    limbs.push(c);
+    const tip = c[c.length - 1], mid = c[Math.floor(c.length * 0.55)];
+    // a pad at the tip and one or two further in, each over a short side shoot
+    pads.push([tip[0] + side * 10, tip[1] - 14, R * 0.34 + 34, 30 + R * 0.06, side]);
+    const sub = c[Math.floor(c.length * 0.62)], sx = sub[0] + side * (30 + 30 * r()), sy = sub[1] - 30 - 20 * r();
+    limbs.push(catmull([[sub[0], sub[1], sub[2] * 0.8], [mix(sub[0], sx, 0.5), mix(sub[1], sy, 0.5) + 6, sub[2] * 0.55], [sx, sy, sub[2] * 0.4]], 3));
+    pads.push([sx, sy - 10, R * 0.22 + 30, 24 + R * 0.04, side]);
+    if (R > 280) pads.push([mid[0] - side * 12, mid[1] - 22, R * 0.2 + 28, 22, side]);
+  }
+  pads.push([trunk[trunk.length - 1][0] + 30, 18, 120, 42, 1]);         // the crown above, cut by the frame
+  // the wood: bark on the boughs, then the trunk over their roots
+  const lit = [0, 0, 0];
+  const boughShade = (run, v, rad, tx, ty, x, y, out) => {
+    const around = Math.asin(v) * rad;
+    voronoi(run / 9 + nB(run / 40, 3) * 1.2, around / 3.2, 401);
+    const flake = 0.62 + 0.7 * vId, crack = sstep(0.0, 0.14, vE);
+    const sun = limbLight(v, tx, ty, -vY * 0.9, lit);
+    const grey = 0.55 * sstep(0.45, 0.75, nB(run / 30 + 70, around / 4 + 2));   // patches of old grey bark among the orange
+    const k2 = flake * (0.35 + 0.65 * crack);
+    const ar = mix(0.46, 0.16, grey) * k2, ag = mix(0.19, 0.13, grey) * k2, ab = mix(0.085, 0.10, grey) * k2;
+    out[0] = ar * lit[0]; out[1] = ag * lit[1]; out[2] = ab * lit[2];
+    const rim = sun * sun * 0.5; out[0] += rim * 0.30; out[1] += rim * 0.14; out[2] += rim * 0.05;
   };
-  tufts.sort((a, b) => b[1] - a[1]);
-  for (const t of tufts) burst(t[0], t[1], t[2], 0);
-  for (const tw of twigs) { ctx.strokeStyle = rgb(38, 26, 21); ctx.lineWidth = tw[4]; ctx.beginPath(); ctx.moveTo(tw[0], tw[1]); ctx.quadraticCurveTo(tw[0], mix(tw[1], tw[3], 0.7), tw[2], tw[3]); ctx.stroke(); }
-  for (const c of limbs) { limb(c, bough); fissures(c.slice(0, 30), r, [30, 18, 14], 6); }
-  const foot = trunk.slice(0, 101), top = trunk.slice(100);
-  limb(trunk, { c: lower.c, c2: upper.c, turn: [330, 760], plate: 18, seed: 8.2, fissure: 0.3, strips: 29 });
-  fissures(foot, r, [16, 11, 10], 210); fissures(top, r, [34, 17, 11], 150);
-  for (const t of tufts) burst(t[0], t[1], t[2], 1);
+  for (const c of limbs) sweptTube(img, c, boughShade);
+  const total = along[along.length - 1];
+  const trunkShade = (run, v, rad, tx, ty, x, y, out) => {
+    const around = Math.asin(v) * rad, h = run / total;                // 0 at the foot, 1 at the top of the frame
+    const red = sstep(0.30, 0.58, h + (nB(run / 60, around / 30 + 5) - 0.5) * 0.22);   // orange, flaking bark high up
+    // low on the trunk: thick grey-brown plates split by deep fissures, long along the wood
+    const wu = (nB(run / 70, around / 25) - 0.5) * 1.6, wv = (nB(run / 45 + 30, around / 18 + 4) - 0.5) * 1.1;
+    voronoi(run / 62 + wu, around / 17 + wv, 211);
+    const streak = 0.75 + 0.5 * nB(run / 2.2 + 40, around / 9);          // the plate's surface is split along the wood
+    const pTone = (0.62 + 0.6 * vId) * (0.8 + 0.4 * nB(run / 8, around / 4 + 9)) * streak * (0.6 + 0.7 * sstep(-0.45, 0.45, vX)), pGap = sstep(0.07, 0.40, vE);   // a plate's upper face sees the sky
+    const pBump = -vY * 1.4 + (nB(run / 5, around / 3) - 0.5) * 0.6;    // each plate is a little raised, rough block
+    // high up: thin papery flakes
+    voronoi(run / 18 + 50 + (nB(run / 30 + 9, around / 12) - 0.5) * 1.4, around / 10, 307);
+    const fTone = (0.78 + 0.32 * vId) * (0.8 + 0.4 * nB(run / 14 + 3, around / 5)) * (0.85 + 0.3 * nB(run / 1.6, around / 14 + 2));
+    const fGap = sstep(0.0, 0.07, vE), fBump = -vY * 0.5;
+    const tone = mix(pTone, fTone, red), gap = mix(pGap, mix(0.62, 1, fGap), red), bump = mix(pBump, fBump, red);
+    const sun = limbLight(v, tx, ty, bump, lit);
+    const fine = 0.85 + 0.3 * nB(run / 3 + 20, around / 2);
+    let ar = mix(0.135, 0.60, red), ag = mix(0.100, 0.25, red), ab = mix(0.074, 0.11, red);   // grey-brown low down, orange high up
+    ar *= tone * fine; ag *= tone * fine; ab *= tone * fine;
+    const deep = 0.07 + 0.93 * gap;                                    // the bottom of a fissure is near black
+    out[0] = ar * lit[0] * deep; out[1] = ag * lit[1] * deep; out[2] = ab * lit[2] * deep;
+    const rim = Math.pow(sun, 1.6) * 0.55 * deep; out[0] += rim * 0.34 * (0.6 + 0.4 * red); out[1] += rim * 0.16; out[2] += rim * 0.06;
+    const moss = sstep(0.12, 0.0, h) * sstep(0.2, 0.9, -v) * 0.5;       // a little green at the foot, on the shady side
+    out[0] = mix(out[0], 0.020, moss); out[1] = mix(out[1], 0.032, moss); out[2] = mix(out[2], 0.014, moss);
+  };
+  sweptTube(img, trunk, trunkShade);
+  ctx.putImageData(img, 0, 0);
+  // twigs from the bough tops into the pads
+  ctx.lineCap = 'round';
+  const twigCol = `rgb(${toScreen(0.012)},${toScreen(0.008)},${toScreen(0.006)})`;
+  for (const [cx, cy, a, b] of pads) for (let k = 0; k < 9; k++) {
+    const x = cx + j(a * 1.2), y = cy + b * (0.2 + 0.25 * r());
+    ctx.strokeStyle = twigCol; ctx.lineWidth = 1.2 + r() * 1.4;
+    ctx.beginPath(); ctx.moveTo(cx + j(a * 0.4), cy + b * 0.55); ctx.quadraticCurveTo(x, y + 6, x + j(10), y - b * 0.5 * r()); ctx.stroke();
+  }
+  // the pads: a dark core, then tufts of paired needles. Seen from below and against a low Sun they are dark,
+  // cool underneath and gold-green only along the upper and sunward rims.
+  const nP = makeNoise(rng('pads'));
+  const lobe = (ang, k) => 1 + 0.22 * (nP(ang * 1.6 + k, k) - 0.5) * 2 + 0.10 * (nP(ang * 5 + k, k + 3) - 0.5) * 2;
+  const padShape = (px, py, a, b, k) => {                                // > 1 outside: a flat-bottomed cloud with lobes
+    const dx = px / a, dy = py / b;
+    return Math.hypot(dx, dy > 0 ? dy * 2.1 : dy) / lobe(Math.atan2(dy, dx), k);
+  };
+  pads.sort((p, q) => q[1] - p[1] || p[0] - q[0]);
+  const coreCol = `rgb(${toScreen(0.006)},${toScreen(0.011)},${toScreen(0.006)})`;
+  pads.forEach((pd, pi) => {
+    const [cx, cy, a, b, side] = pd, k = pi * 7.3 + r() * 50;
+    // a soft dark core so the pad is dense without a hard outline of its own
+    ctx.save(); ctx.translate(cx, cy - b * 0.05); ctx.scale(a * 0.82, b * 0.72);
+    const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    gr.addColorStop(0, coreCol.replace('rgb', 'rgba').replace(')', ',0.92)')); gr.addColorStop(0.6, coreCol.replace('rgb', 'rgba').replace(')', ',0.7)'));
+    gr.addColorStop(1, coreCol.replace('rgb', 'rgba').replace(')', ',0)'));
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    // tufts, from the top of the pad down: the lower ones are nearer and overlap the ones above
+    const tufts = [], N = Math.round(a * b / 30);
+    for (let t = 0; t < N * 3 && tufts.length < N; t++) {
+      const px = (r() * 2 - 1) * a, py = (r() * 1.55 - 1) * b;
+      if (padShape(px, py, a, b, k) > 0.97) continue;
+      tufts.push([cx + px, cy + py, py / b, px / a]);
+    }
+    tufts.sort((p, q) => p[1] - q[1]);
+    for (const [tx0, ty0, vy, vx] of tufts) {
+      const edgeT = padShape(tx0 - cx, ty0 - cy, a, b, k);
+      const upper = clamp(-vy, 0, 1), sunSide = clamp(-vx * 0.8 + 0.2, 0, 1);
+      const under = vy > 0.1;                                          // tufts on the underside hang out and down
+      const sa = under ? Math.atan2(0.5 + vy, vx * 1.6 + side * 0.2) + j(0.6) : Math.atan2(vy * 0.6 - 0.9, vx * 1.2 + side * 0.15) + j(0.5);
+      const nn = 12 + (r() * 9 | 0), len = 11 + 9 * r() + 7 * edgeT;
+      for (let m = 0; m < nn; m++) {
+        const an = sa + (r() + r() + r() - 1.5) * 1.15, l = len * (0.55 + 0.5 * r());
+        // deep inside and underneath is near black, the upper rim against the sky is lit, needles that point
+        // toward the low Sun on the left glow
+        const facing = clamp(-Math.cos(an) * 0.8 - Math.sin(an) * 0.35, 0, 1);
+        const glow = sstep(0.62, 1.0, edgeT) * (0.15 + 0.85 * upper) * (0.25 + 0.75 * sunSide) * (0.4 + 0.9 * facing) * (r() < 0.65 ? 1 : 0.25) * (under ? 0.2 : 1);
+        const body = (0.5 + 0.5 * upper) * (0.55 + 0.45 * edgeT) * (0.25 + 0.75 * r());
+        // undersides are lit by the bright sky and lake: a cool grey-green, never quite black
+        const sheen = (under || vy > -0.2 ? 1 : 0.4) * (0.4 + 0.6 * r()) * 0.006;
+        const lr = 0.006 + 0.026 * body + 0.50 * glow + sheen * 0.7, lg = 0.010 + 0.040 * body + 0.36 * glow + sheen, lb = 0.006 + 0.013 * body + 0.08 * glow + sheen * 1.2;
+        ctx.strokeStyle = `rgba(${toScreen(lr)},${toScreen(lg)},${toScreen(lb)},0.92)`;
+        ctx.lineWidth = 0.7 + 0.45 * r();
+        const ex = tx0 + Math.cos(an) * l, ey = ty0 + Math.sin(an) * l;
+        ctx.beginPath(); ctx.moveTo(tx0, ty0); ctx.quadraticCurveTo(tx0 + Math.cos(an) * l * 0.55, ty0 + Math.sin(an) * l * 0.55 + 1.2, ex, ey + 1.6); ctx.stroke();
+      }
+    }
+  });
 }
 
 function paintMaple() {
   const r = rng('maple');
-  const bark = { c: [70, 58, 54], plate: 3, seed: 21, fissure: 0.3, strips: 7 };
-  const sprays = [];
+  const sprays = [], wood = [];
   const grow = (x, y, ang, len, w, depth) => {
     const bend = (r() - 0.5) * 0.5, ex = x + Math.cos(ang) * len, ey = y + Math.sin(ang) * len + len * 0.06;
     const c = curve([x, y], [x + Math.cos(ang + bend) * len * 0.35, y + Math.sin(ang + bend) * len * 0.35], [x + Math.cos(ang - bend) * len * 0.7, y + Math.sin(ang - bend) * len * 0.7], [ex, ey], w, w * 0.6, 14);
-    limb(c, bark);
+    wood.push(c);
     if (depth >= 2) for (let i = 5; i <= 14; i += 3) sprays.push([c[i][0], c[i][1], ang, depth]);
     if (depth >= 4 || w < 1.0) return;
     const kids = depth < 1 ? 2 : (r() < 0.55 ? 2 : 3);
@@ -739,6 +886,18 @@ function paintMaple() {
   grow(1975, 40, Math.PI * 0.95, 230, 12, 0);
   grow(1950, -30, Math.PI * 0.78, 170, 8, 1);
   grow(1975, 230, Math.PI * 1.03, 150, 7, 1);
+  // the wood as swept tubes: smooth grey maple bark, lit on the side toward the low Sun
+  const nM = makeNoise(rng('maplebark')), img = ctx.getImageData(0, 0, W, H), lit = [0, 0, 0];
+  const mapleShade = (run, v, rad, tx, ty, x, y, out) => {
+    const around = Math.asin(v) * rad;
+    const sun = limbLight(v, tx, ty, (nM(run / 6, around / 2) - 0.5) * 0.8, lit);
+    const tone = (0.8 + 0.4 * nM(run / 14, around / 3 + 7)) * (0.85 + 0.3 * nM(run / 2.5 + 30, around / 1.5));
+    const stripe = 1 - 0.25 * sstep(0.62, 0.8, nM(run / 25 + 9, around / 0.9));   // the faint pale streaks of maple bark
+    out[0] = 0.105 * tone * stripe * lit[0]; out[1] = 0.092 * tone * stripe * lit[1]; out[2] = 0.082 * tone * stripe * lit[2];
+    const rim = sun * sun * 0.4; out[0] += rim * 0.25; out[1] += rim * 0.13; out[2] += rim * 0.06;
+  };
+  for (const c of wood) sweptTube(img, c, mapleShade);
+  ctx.putImageData(img, 0, 0);
   // a maple leaf: seven points, the middle one longest
   const leaf = (x, y, s, rot, col) => {
     ctx.fillStyle = col; ctx.beginPath();
