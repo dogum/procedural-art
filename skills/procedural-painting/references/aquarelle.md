@@ -28,7 +28,7 @@ Two finished studies: `studies/estuary_in_watercolour.py` (wet-in-wet sky, grade
 | `grain` | depth of the tooth: 0 hot-press smooth, 1 cold-press, 1.6 rough |
 | `tilt` | how far the board is tipped: washes drift down the sheet |
 | `sim` | height of the grid the water moves on (default half the height, at most 900) |
-| `film` | keep a frame after every step of the water, for `p.film(path)` |
+| `film` | keep a frame after every step of the water, for `p.film(path)`. A frame shows each wet wash as the finished painting will (rims and backruns), brought down to the water grid (drawing the rims into every frame makes a filmed run up to a fifth slower) |
 
 The same seed gives the same picture at any size.
 
@@ -74,7 +74,7 @@ Granulating pigments settle into the paper's valleys and give a speckled wash: u
 - **Water.** A surface film and dampness in the sheet. Water levels out and soaks only through damp paper; dry paper beside a wash is a wall. Rims and isolated touches dry first.
 - **Pigment in the water.** It wanders through deep water (wet-in-wet), is carried from deeper to shallower water by a scheme that conserves it, so it collects where the flow stops, and settles as the film thins, heavy pigments first. A drier brush leaves most of its pigment where it touches.
 - **The rim, at full size.** What piles up at a drying edge is spread over a few cells of the water grid; on the sheet it is gathered (as much as there is per length of edge) and laid again as a thin line, sharp outside and fading in over a millimetre or two.
-- **Backruns.** A wetter touch in a wash that has started to dry sends a front out through the damp paint, worked at the sheet's own resolution. It advances fastest where it sticks out into fresh damp paper and where the paper's valleys and sizing lead it, is held back inside its own bays, and has its finest teeth rounded off, so it splits into lobes on lobes; it stops when its water has soaked into the area it covers. What it sweeps up is left along the whole front as a thin dark line (spread by what was lifted nearby, so it never pools), with a pale middle. It has its own random stream: adding or removing a backrun changes nothing else on the sheet.
+- **Backruns.** A wetter touch in a wash that has started to dry sends a front out through the damp paint, worked at the sheet's own resolution. It advances fastest where it sticks out into fresh damp paper and where the paper's valleys and sizing lead it, is held back inside its own bays, and has its finest teeth rounded off, so it splits into lobes on lobes; it stops when its water has soaked into the area it covers. What it sweeps up is left along the whole front as a thin dark line (spread by what was lifted nearby, so it never pools), with a pale middle. It is kept as a rule rather than as numbers: whatever pigment the wash holds under it later (the wash goes on moving until it dries), the same share is lifted and laid at the front, so a backrun never makes or loses paint. It has its own random stream: adding or removing a backrun changes nothing else on the sheet.
 - **Rewetting.** Water landing on paint that is down but not dry lifts part of it again, less for staining pigments.
 - **Paper.** A height field. Granulation and dry brush read it; a wash's edge on dry paper follows it slightly.
 
