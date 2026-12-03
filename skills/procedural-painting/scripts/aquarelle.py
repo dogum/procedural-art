@@ -72,7 +72,7 @@ class _Mix:
 
 class _Paint:
     """One wash while it is wet: pigment in the water (a), pigment already down (s)."""
-    __slots__ = ('ks', 'a', 's', 'g', 'stain', 'crisp', 'name', 'fine')
+    __slots__ = ('ks', 'a', 's', 'g', 'stain', 'crisp', 'name', 'fine', 'box')
 
 
 class Paper:
@@ -232,7 +232,8 @@ class Paper:
         held = float(np.clip(1 - 0.85 * wetness, 0.1, 0.9))                 # a drier brush leaves its pigment where it touches
         p.a, p.s = tot * (1 - held), tot * held
         p.crisp = (np.maximum(hard, damp) * 255).astype(np.uint8)         # what may show on the sheet, at full size
-        p.fine = []                                                        # changes made at full size (backruns): (slice, keep, add)
+        p.fine = []                                                        # backruns, made at full size: see _carry
+        p.box = None                                                       # where on the sheet it can show (made when first needed)
         self.wet_paints.append(p)
         self.w = np.maximum(self.w, water)
         self.d = np.maximum(self.d, np.clip(ms * 1.5, 0, 1))
@@ -335,20 +336,14 @@ class Paper:
         area = max(float(Rs.sum()), 1.0)
         sg = max(2.0, 0.3 * reach)
         frac = float(np.clip(0.78 * bloom, 0, 0.92))
+        spread = np.maximum(ndi.gaussian_filter(Rs, sg), 1e-3).astype(F32)
         for p in self.wet_paints:
-            seen = self._onsheet(p, p.a + p.s)[sl]                                # what is on the sheet: rim drawn, earlier backruns applied
-            f = frac * (1 - 0.8 * p.stain) * Rs * smoothstep(0.1, 0.5, ready_b[sl])
-            lifted = seen * f
-            M = float(lifted.sum())
-            if M <= 1e-6:
+            f = (frac * (1 - 0.8 * p.stain) * Rs * smoothstep(0.1, 0.5, ready_b[sl])).astype(F32)
+            if float(f.max()) <= 1e-6:
                 continue
-            local = ndi.gaussian_filter(lifted, sg) / np.maximum(ndi.gaussian_filter(Rs, sg), 1e-3)   # what was lifted near each bit of front
-            ring = local * line
-            norm = float(ring.sum())
-            add = 0.15 * M / area * Rs                                           # not all of it reaches the edge
-            if norm > 1e-9:
-                add = add + ring * (0.85 * M / norm)
-            p.fine.append((sl, (1 - f).astype(F32), add.astype(F32)))
+            # kept as a rule, not as numbers: whatever pigment the wash holds here later (it goes
+            # on moving until it dries), this share of it is carried to the front
+            p.fine.append((sl, f, line.astype(F32), Rs.astype(F32), spread, area, sg))
         Rsm = self._small(np.pad(Rs, ((sl[0].start, H - sl[0].stop), (sl[1].start, W - sl[1].stop))))
         self.w = np.maximum(self.w, 0.30 * Rsm)
         self._frame()
@@ -509,15 +504,68 @@ class Paper:
         asm = self._small(a)
         self.dep_s += asm[..., None] * (ks if ks.ndim == 1 else np.stack([self._small(ks[..., b]) for b in range(NB)], -1))
 
-    def _onsheet(self, p, tot):
+    def _onsheet(self, p, tot, box=None):
         """A wash's pigment at full size: enlarged from the water grid, cut to the brushed edge,
-        the rim drawn in at full resolution, and what the backruns did."""
-        crisp = p.crisp.astype(F32) / 255
-        a = self._big(tot) * crisp
+        the rim drawn in at full resolution, and what the backruns did. With `box` (y0, y1, x0,
+        x1, from _box) only that part of the sheet is made; the wash is nothing outside it."""
+        if box is None:
+            crisp = p.crisp.astype(F32) / 255
+            a = self._big(tot) * crisp
+            a = self._rim(a, crisp)
+            for rec in p.fine:
+                self._carry(a, rec)
+            return a
+        y0, y1, x0, x1 = box
+        crisp = p.crisp[y0:y1, x0:x1].astype(F32) / 255
+        sy, sx = self.hs / self.H, self.ws / self.W
+        big = Image.fromarray(np.ascontiguousarray(tot, F32), 'F').resize(
+            (x1 - x0, y1 - y0), Image.BICUBIC, box=(x0 * sx, y0 * sy, x1 * sx, y1 * sy))   # the same samples _big would give there
+        a = np.clip(np.asarray(big, F32), 0, None) * crisp
         a = self._rim(a, crisp)
-        for sl, keep, add in p.fine:
-            a[sl] = a[sl] * keep + add
+        for rec in p.fine:
+            sl = rec[0]
+            self._carry(a, ((slice(sl[0].start - y0, sl[0].stop - y0), slice(sl[1].start - x0, sl[1].stop - x0)),) + tuple(rec[1:]))
         return a
+
+    def _box(self, p):
+        """The part of the sheet a wash can show in, on whole water-grid cells: its brushed area
+        and its backruns, with a margin. Returns (full-size box, water-grid box), or None."""
+        if p.box is None:
+            on = p.crisp > 0
+            rows, cols = np.flatnonzero(on.any(1)), np.flatnonzero(on.any(0))
+            p.box = (int(rows[0]), int(rows[-1]) + 1, int(cols[0]), int(cols[-1]) + 1) if len(rows) else ()
+        if not p.box:
+            return None
+        y0, y1, x0, x1 = p.box
+        for sl, *_ in p.fine:
+            y0, y1 = min(y0, sl[0].start), max(y1, sl[0].stop)
+            x0, x1 = min(x0, sl[1].start), max(x1, sl[1].stop)
+        H, W, hs, ws = self.H, self.W, self.hs, self.ws
+        cy0, cy1 = max(0, y0 * hs // H - 2), min(hs, -(-y1 * hs // H) + 2)
+        cx0, cx1 = max(0, x0 * ws // W - 2), min(ws, -(-x1 * ws // W) + 2)
+        fy0, fy1 = max(0, cy0 * H // hs - 2), min(H, -(-cy1 * H // hs) + 2)          # (whole cells, and the pixels their filter reads)
+        fx0, fx1 = max(0, cx0 * W // ws - 2), min(W, -(-cx1 * W // ws) + 2)
+        return (fy0, fy1, fx0, fx1), (cy0, cy1, cx0, cx1)
+
+    @staticmethod
+    def _carry(a, rec):
+        """Apply one backrun to the wash `a` (full size, in place). The water lifts a share `f` of
+        the pigment that is there now and leaves it where the water stopped: most of it in the
+        thin line along the front, near where it was lifted, and the rest spread thinly over the
+        area the water covered. What it lays down is exactly what it lifted."""
+        sl, f, line, Rs, spread, area, sg = rec
+        seg = a[sl]
+        lifted = seg * f
+        M = float(lifted.sum())
+        if M <= 1e-6:
+            return
+        ring = ndi.gaussian_filter(lifted, sg) / spread * line                   # what was lifted near each bit of front
+        norm = float(ring.sum())
+        if norm > 1e-9:
+            add = (0.15 * M / area) * Rs + ring * (0.85 * M / norm)              # not all of it reaches the edge
+        else:
+            add = (M / area) * Rs
+        a[sl] = seg - lifted + add
 
     def _rim(self, a, crisp):
         """The dark edge of a wash, at the sheet's own resolution. On the water grid the pigment that
@@ -534,7 +582,7 @@ class Paper:
         if len(ys) < 2 * B or len(xs) < 2 * B:
             return a
         pad = 2
-        sl = (slice(max(0, ys[0] - pad), min(H, ys[-1] + pad + 1)), slice(max(0, xs[0] - pad), min(self.W, xs[-1] + pad + 1)))
+        sl = (slice(max(0, ys[0] - pad), min(a.shape[0], ys[-1] + pad + 1)), slice(max(0, xs[0] - pad), min(a.shape[1], xs[-1] + pad + 1)))
         ins = inside[sl]
         d = ndi.distance_transform_edt(ins).astype(F32)        # pixels from the edge, inside
         core = d > B
@@ -581,11 +629,18 @@ class Paper:
     def _wet_ks(self):
         ks = self.dep_s.copy()
         for p in self.wet_paints:
-            if p.fine:                                                           # backruns live at full size: bring them down to the water grid
-                amount = self._small(self._onsheet(p, p.a + p.s))
-            else:
-                amount = (p.a + p.s) * self._small(p.crisp.astype(F32) / 255)
-            ks += amount[..., None] * p.ks
+            bx = self._box(p)
+            if bx is None:
+                continue
+            (y0, y1, x0, x1), (cy0, cy1, cx0, cx1) = bx
+            # as render() shows it (the rim, the backruns), made only where the wash is and brought
+            # down to the water grid
+            a = self._onsheet(p, p.a + p.s, (y0, y1, x0, x1))
+            sy, sx = self.H / self.hs, self.W / self.ws
+            small = Image.fromarray(np.ascontiguousarray(a, F32), 'F').resize(
+                (cx1 - cx0, cy1 - cy0), Image.BOX, box=(cx0 * sx - x0, cy0 * sy - y0, cx1 * sx - x0, cy1 * sy - y0))
+            kk = p.ks if p.ks.ndim == 1 else p.ks[cy0:cy1, cx0:cx1]
+            ks[cy0:cy1, cx0:cx1] += np.clip(np.asarray(small, F32), 0, None)[..., None] * kk
         return ks
 
     def _frame(self):
