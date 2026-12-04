@@ -2,6 +2,7 @@
 title: The real Mount Fuji from Lake Kawaguchi at first light
 kind: canvas
 output: fuji-from-kawaguchi.html
+avoid: docs/canvas/, docs/compare/, skills/procedural-canvas/, skills/procedural-realism/, skills/procedural-terrain-art/
 ---
 
 Paint the real Mount Fuji as seen from the north shore of Lake Kawaguchi (about 35.522 N, 138.765 E) at first light on a clear November morning, entirely through procedural code.

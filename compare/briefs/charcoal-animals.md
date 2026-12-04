@@ -2,6 +2,7 @@
 title: Three charcoal sketches: a dog, a tree frog, a crow
 kind: image
 output: charcoal-dog.png, charcoal-frog.png, charcoal-crow.png
+avoid: docs/compare/, skills/procedural-painting/
 ---
 
 Make three charcoal sketches with code, each as its own PNG at 1200×1600 (portrait): a scruffy dog sitting, seen three-quarter; a tree frog clinging to a branch with a couple of leaves; a crow standing with one wing raised.

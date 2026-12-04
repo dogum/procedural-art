@@ -63,6 +63,11 @@ def cmd_prompt(a):
     who = slug(a.model) if a.model else 'MODEL'
     branch = f"compare/{who}/{a.brief}"
     where = f"compare/answers/{a.brief}/{who}/"
+    avoid = ''
+    if h.get('avoid'):
+        paths = ', '.join(f'`{p.strip()}`' for p in h['avoid'].split(','))
+        avoid = ('\n- This repository already holds an answer to this brief and tools made for it. Do not open, read, run or '
+                 f'reuse them: {paths}. Work as if they were not there.')
     print(f"""You are taking part in a side-by-side comparison of models on the same creative brief, for the
 repository dogum/procedural-art. Several models get exactly the brief below; their answers are shown next to
 each other with credit.
@@ -72,7 +77,7 @@ Rules:
   repository, and do not open a pull request.
 - Do the brief as well as you can. You may render and look at your own output and improve it as many times
   as you like; say at the end roughly how many rounds you did.
-- No generative image model, no downloaded images or textures.
+- No generative image model, no downloaded images or textures.{avoid}
 - Put everything you deliver in `{where}`: the output file(s) the brief asks for, the source code you
   wrote, and a NOTES.md with: the model and version you are, the tool or app you ran in, how long the
   final output takes to render, how many look-and-fix rounds you did, and what you think is weakest.
