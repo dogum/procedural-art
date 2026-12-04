@@ -24,9 +24,19 @@ A brief goes to several models word for word; their answers are rendered by the 
 
    A canvas answer is rendered with `skills/procedural-canvas/scripts/render_headless.js`: render time, page errors, and whether a second render is identical. An image answer is shown as it was delivered.
 
+## Social pieces
+
+```bash
+python scripts/compare_media.py grid  charcoal-animals --out grid.jpg --title "Same brief: three charcoal sketches"
+python scripts/compare_media.py video charcoal-animals --out compare.mp4 --size 1080x1350
+```
+
+The grid puts one model per row; the video shows each subject with every model's answer in turn, then all of them together.
+
 ## Fairness
 
 - Every model gets the same text, including the rules: no generative image model, no downloaded images, as many rounds of looking at its own output as it likes.
 - Record what you know: model and version, the tool it ran in, the date, how many rounds. The page shows them.
 - Answers are kept as delivered. If one needs a fix to run at all, say so in `--notes`.
 - Pieces made in this repository with its skills say so: they had tools the others did not.
+- Say when a model saw something the others did not. The charcoal studies made here were drawn after seeing the post that inspired the brief; the other models got only the written brief.
