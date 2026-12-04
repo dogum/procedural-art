@@ -211,7 +211,11 @@ A Monte Carlo path tracer in plain numpy. Scenes are small JSON files: spheres, 
 
 <img src="docs/media/cv_fuji_at_first_light.jpg" alt="Mount Fuji with snow in its gullies, mirrored in a still lake at dawn, a pine on the left and a red maple branch on the right: drawn by one HTML file" width="840">
 
-Each of these is a single HTML file of Canvas and plain JavaScript. It holds no image and loads nothing; open it and the browser computes the picture in 3 to 10 seconds, the same every time for the same `?seed=`. The Fuji above is the real mountain: the file carries elevation data for the ground its camera sees from Lake Kawaguchi, and the Sun stands where it was that morning; the bank, the trees and the weather are invented. **[Open the gallery](https://dogum.github.io/procedural-art/canvas/)** and watch them paint.
+Each of these is a single HTML file of Canvas and plain JavaScript. It holds no image and loads nothing; open it and the browser computes the picture in 3 to 10 seconds, the same every time for the same `?seed=`. The Fuji above is the real mountain: the file carries elevation data for the ground its camera sees from Lake Kawaguchi, and the Sun stands where it was that morning; the bank, the trees and the weather are invented. Pick another hour under the picture and the same mountain is relit from before dawn to dusk:
+
+<img src="docs/media/cv_fuji_hours.jpg" alt="The same Fuji canvas at seven hours: before dawn, first light, mid-morning, noon, afternoon, golden hour and dusk" width="840">
+
+**[Open the gallery](https://dogum.github.io/procedural-art/canvas/)** and watch them paint.
 
 <table>
 <tr>
