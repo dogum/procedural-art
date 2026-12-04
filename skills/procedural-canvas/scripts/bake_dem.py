@@ -27,6 +27,17 @@ Stored as two base64 strings so 16-bit accuracy costs 8 bits a sample:
 
 The block also carries the camera (latitude, longitude, heading, eye height), the lake level and
 the Sun's azimuth and altitude at the stated date and time (NOAA formulas, about 0.1 degree).
+
+Two options for mountains that do not stand over a big lake:
+    --lake-reach M   only ground within M metres of the camera that lies below the lake counts as water (a
+                     small tarn high on a slope: beyond its rim the valley drops far below the lake, and that
+                     drop must stay ground, not become a sheet of water). Default: everywhere, as before.
+    --shadows        also bake, for every sample, how much of the Sun it sees, marching toward the Sun across
+                     the whole elevation map: terrain behind the camera, which the fan does not hold, casts
+                     its shadow too (at dawn the ridges at your back decide what is lit). Stored as
+                         sh8   one byte for every SHSTEP-th sample both ways (rows and columns 0, SHSTEP, ...),
+                               row by row: 0 in shadow, 255 in full Sun; the page interpolates between them
+                     The page uses it in place of its own walk through the fan. --shadow-step sets SHSTEP (2).
 The output is one JavaScript statement, `const DEM = {...};`, to paste between the markers
 `/*DEM-BEGIN*/` and `/*DEM-END*/` of the page (see --into).
 """
@@ -103,6 +114,9 @@ def main():
     ap.add_argument('--steps', default='20,1667,0.012,8333,100', help='A,Z1,K,Z2,B of the three runs of rows')
     ap.add_argument('--coarse', type=int, default=4, help='STEP of the 16-bit grid')
     ap.add_argument('--despike', type=float, default=30.0, help='a sample that stands this many metres above (or below) all eight samples of a ring 2, 3 or 5 steps around it is a spike: it gets the ring\'s median')
+    ap.add_argument('--lake-reach', type=float, default=None, help='ground below the lake counts as water only this close to the camera (metres)')
+    ap.add_argument('--shadows', action='store_true', help='bake per-sample sunlight from the whole map (sh8)')
+    ap.add_argument('--shadow-step', type=int, default=2, help='keep every N-th shadow sample both ways (N divides the coarse step)')
     ap.add_argument('--date', default='2026-11-10')
     ap.add_argument('--time', default='07:05', help='local clock time')
     ap.add_argument('--tz', type=float, default=9.0, help='hours ahead of UTC')
@@ -157,12 +171,38 @@ def main():
     H = ground(X * rx + Z * fx, X * rz + Z * fz) - datum - 0.87 * dist2 / (2 * R_EARTH)
 
     if a.lake is not None:                                    # nothing in view lies below the lake: such samples are voids
-        H = np.maximum(H, -0.87 * dist2 / (2 * R_EARTH))
+        water = np.ones_like(H, dtype=bool) if a.lake_reach is None else dist2 < a.lake_reach ** 2
+        H = np.where(water, np.maximum(H, -0.87 * dist2 / (2 * R_EARTH)), H)
+    hh, mm = (int(v) for v in a.time.split(':'))
+    local = dt.datetime.fromisoformat(a.date).replace(hour=hh, minute=mm, tzinfo=dt.timezone(dt.timedelta(hours=a.tz)))
+    saz, salt = sun_position(clat, clon, local.astimezone(dt.timezone.utc))
+    sh8 = None
+    if a.shadows:
+        # march from every sample toward the Sun over the whole map; the closest the ray comes to the ground,
+        # over a penumbra about the Sun's own width, says how much of the disc it sees
+        E, N = X * rx + Z * fx, X * rz + Z * fz
+        h0 = ground(E, N) + 2.0
+        se, sn = math.sin(math.radians(saz)), math.cos(math.radians(saz))
+        tan_alt = math.tan(math.radians(salt))
+        lit = np.full(H.shape, 1.0)
+        t = 25.0
+        while t < 40000:
+            pe, pn = E + se * t, N + sn * t
+            inside = (clon + pe / mlon > lons[0]) & (clon + pe / mlon < lons[-1]) & (clat + pn / mlat > lats[-1]) & (clat + pn / mlat < lats[0])
+            if not inside.any():
+                break
+            g = ground(pe, pn) - 0.87 * t * t / (2 * R_EARTH)
+            clear = (h0 + t * tan_alt - g) / (t * 0.0095) + 0.5
+            lit = np.where(inside, np.minimum(lit, clear), lit)
+            t *= 1.06
+        sh8 = np.clip(np.rint(np.clip(lit, 0, 1) * 255), 0, 255).astype(np.uint8)
     st = a.coarse
     if (a.cols - 1) % st:
         raise SystemExit(f"--cols must be a multiple of {st} plus one (e.g. {a.cols // st * st + 1})")
     nv = (H.shape[0] - 1) // st * st + 1                      # so the coarse grid ends on the last row
     H, z, dist2 = H[:nv], z[:nv], dist2[:nv]
+    if sh8 is not None:
+        sh8 = sh8[:nv]
     nu = H.shape[1]
     hmin = float(np.floor(H.min()))
     cq = max((float(H.max()) - hmin) / 65535.0, 1e-6)
@@ -179,9 +219,6 @@ def main():
     r8 = np.clip(np.rint(res / rq) + 128, 0, 255).astype(np.uint8)
     err = np.abs(up + (r8.astype(np.float64) - 128) * rq - H)
 
-    hh, mm = (int(v) for v in a.time.split(':'))
-    local = dt.datetime.fromisoformat(a.date).replace(hour=hh, minute=mm, tzinfo=dt.timezone(dt.timedelta(hours=a.tz)))
-    saz, salt = sun_position(clat, clon, local.astimezone(dt.timezone.utc))
     block = dict(
         name=a.name, lat=round(clat, 5), lon=round(clon, 5), lookLat=round(plat, 5), lookLon=round(plon, 5),
         heading=round(heading, 2), eye=a.eye, datum=round(datum, 1), lake=a.lake is not None,
@@ -190,6 +227,12 @@ def main():
         step=st, cn=[int(C.shape[0]), int(C.shape[1])],
         hmin=hmin, cq=cq, rq=rq,
         c16=base64.b64encode(c16.tobytes()).decode(), r8=base64.b64encode(r8.tobytes()).decode())
+    if sh8 is not None:
+        ss = a.shadow_step
+        if st % ss:
+            raise SystemExit(f"--shadow-step must divide --coarse ({st})")
+        block['shstep'] = ss
+        block['sh8'] = base64.b64encode(np.ascontiguousarray(sh8[::ss, ::ss]).tobytes()).decode()
     js = 'const DEM = ' + json.dumps(block, separators=(',', ':')) + ';'
     with open(a.out, 'w') as f:
         f.write(js + '\n')
