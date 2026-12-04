@@ -55,12 +55,15 @@ def cmd_grid(a):
     gap = max(8, a.width // 200)
     cw = (a.width - label - gap * (cols + 1)) // cols
     ch = round(cw * max(im.height / im.width for r in R for im in r[2]))
-    top = int(cw * 0.22) if a.title else gap
+    top = min(int(cw * 0.22), int(a.width * 0.08)) if a.title else gap
     H = top + len(R) * (ch + gap) + gap
     g = Image.new('RGB', (a.width, H), PAPER)
     dr = ImageDraw.Draw(g)
     if a.title:
-        dr.text((gap * 2, top * 0.25), a.title, fill=INK, font=font(int(top * 0.42), True))
+        size = int(top * 0.42)
+        while size > 12 and dr.textlength(a.title, font=font(size, True)) > a.width - 4 * gap:
+            size -= 2                                      # the title fits the width
+        dr.text((gap * 2, top * 0.25), a.title, fill=INK, font=font(size, True))
     for i, (name, notes, ims) in enumerate(R):
         y = top + i * (ch + gap)
         f = font(max(14, label // 9), True)
