@@ -320,11 +320,17 @@ function roughness(x, z, h) {                                       // broken ro
        + (Math.abs(nLand2(x / 7 + 11, z / 7) - 0.5) * -3.2 + 0.8) * c + (nLand(x / 2.5 + 7, z / 2.5) - 0.5) * 1.1 * d
        + crags(x, z, h);
 }
-// the ridges of the upper mountain are not smooth: towers and notches, 15 to 50 m, that the data cannot hold
+// the ridges of the upper mountain are not smooth: towers and notches, 15 to 50 m, that the data cannot hold;
+// broken in some stretches and smooth in others, none below 3600 m
 function crags(x, z, h) {
-  const e = h + DEM.datum; if (e < 3300) return 0;
-  const foot = z / F, k = sstep(3300, 3800, e);
-  return k * (Math.pow(1 - Math.abs(2 * nLand2(x / 55 + 31, z / 55) - 1), 3) * 34 - 10 + (Math.pow(1 - Math.abs(2 * nLand(x / 18 + 13, z / 18) - 1), 2) * 12 - 4) * sstep(1.2, 3, 18 / foot));
+  const e = h + DEM.datum; if (e < 3600) return 0;
+  const foot = z / F, k = sstep(3600, 3900, e);
+  const env = sstep(0.42, 0.72, nLand(x / 700 + 41, z / 700 + 3));   // long smooth stretches between broken ones
+  const wx = x + 40 * (nLand2(x / 160 + 7, z / 160) - 0.5), wz = z + 40 * (nLand2(x / 160 + 19, z / 160 + 5) - 0.5);   // uneven spacing
+  const t1 = Math.pow(1 - Math.abs(2 * nLand2(wx / 55 + 31, wz / 55) - 1), 3) * 30 - 8;
+  const t2 = (Math.pow(1 - Math.abs(2 * nLand(wx / 18 + 13, wz / 18) - 1), 2) * 10 - 3.5) * sstep(1.2, 3, 18 / foot);
+  const gend = Math.pow(sstep(0.72, 0.95, nLand(wx / 120 + 3, wz / 120 + 8)), 2) * 42;   // and now and then a big gendarme
+  return k * (env * (t1 + t2) + gend);
 }
 
 function scanLand() {
@@ -663,7 +669,7 @@ function paintWater() {
         const sinT = Math.sqrt(1 - cosI * cosI) / 1.333, cosT = Math.sqrt(1 - sinT * sinT);
         const depth = clamp((z - zBank) * 0.12 + 0.02, 0.02, 4), path = depth / cosT * 2;
         const bz = z + depth * sinT / cosT;
-        let br = 0.22, bg = 0.19, bb = 0.14;
+        let br = 0.15, bg = 0.14, bb = 0.085;                          // silt and old algae on the bed: green-brown
         // the bed is shingle and sand, seen only in the shallows: cells fully jittered (no lattice), joints soft,
         // the cell size itself wandering, and all of it fading out with depth and with the pixel's footprint
         const pf = sstep(2.6, 0.9, footZ / 0.10) * sstep(1.4, 0.35, depth);
@@ -672,13 +678,14 @@ function paintWater() {
           voronoi(wx / cs + (nRip2(wx / 0.9, bz / 0.9) - 0.5) * 2.2, bz / cs + (nRip(wx / 0.9 + 4, bz / 0.9) - 0.5) * 2.2, 5, 1.0);
           const tone = 0.80 + 0.4 * vId, gap = sstep(0.0, 0.30, vE), sand = sstep(0.45, 0.70, nRip2(wx / 1.7 + 3, bz / 1.7));
           const k = mix(tone * (0.74 + 0.26 * gap), 0.95, sand);
-          br = mix(br, 0.25 * k, pf); bg = mix(bg, 0.21 * k, pf); bb = mix(bb, 0.16 * k, pf);
+          br = mix(br, 0.17 * k, pf); bg = mix(bg, 0.16 * k, pf); bb = mix(bb, 0.12 * k, pf);
         }
         const tr = Math.exp(-path * 0.62), tg = Math.exp(-path * 0.13), tb = Math.exp(-path * 0.10);
         const lightDown = 0.55 + 0.35 * FGSUN * Math.max(SUN[1], 0) / 0.29;   // the sky lights the bed, and the Sun when it reaches the lake
-        wr += (1 - fr) * (br * tr * lightDown + 0.010 * (1 - tr));
-        wg += (1 - fr) * (bg * tg * lightDown + 0.050 * (1 - tg));
-        wb += (1 - fr) * (bb * tb * lightDown + 0.055 * (1 - tb));
+        // what the water itself sends back from depth: little, and blue (a clear, cold tarn with almost no silt in it)
+        wr += (1 - fr) * (br * tr * lightDown + 0.003 * (1 - tr));
+        wg += (1 - fr) * (bg * tg * lightDown + 0.012 * (1 - tg));
+        wb += (1 - fr) * (bb * tb * lightDown + 0.034 * (1 - tb));
       }
       const o = (y * W + x) * 3, a = y === y0 ? clamp(y + 1 - ys, 0, 1) : 1, ta = TA[y * W + x];
       const keep = (1 - a) + a * ta;                                 // land already drawn in this pixel stays
@@ -761,8 +768,8 @@ function paintBank() {
 // it, darker with a glint of sky on its crown. Sand shows between them.
 function paintPebbles() {
   const r = rng('pebbles'), nP = makeNoise(rng('pebble-form'));
-  const pal = [[0.10, 0.10, 0.098], [0.14, 0.137, 0.132], [0.18, 0.175, 0.168], [0.22, 0.214, 0.205], [0.27, 0.262, 0.250],
-               [0.18, 0.13, 0.095], [0.10, 0.115, 0.095], [0.26, 0.23, 0.19], [0.32, 0.31, 0.29]];
+  const pal = [[0.075, 0.076, 0.074], [0.10, 0.10, 0.097], [0.13, 0.13, 0.125], [0.16, 0.158, 0.152], [0.19, 0.188, 0.18],
+               [0.12, 0.10, 0.085], [0.075, 0.092, 0.078], [0.11, 0.125, 0.108], [0.22, 0.22, 0.21]];   // gneiss greys, serpentinite greens, a little rust
   const wts = [2, 3, 4, 3.5, 2.5, 1.4, 1.1, 1.0, 0.8], wsum = wts.reduce((a, b) => a + b, 0);
   const pickCol = (u) => { let a = u * wsum; for (let i = 0; i < wts.length; i++) { a -= wts[i]; if (a <= 0) return pal[i]; } return pal[0]; };
   const E2 = EYE - 0.22, sdir = SUN[0] < 0 ? 1 : -1, peb = [], CH = 6;
@@ -850,6 +857,7 @@ function paintStones() {
     const NA = 64, R = new Float32Array(NA + 1), angular = s.sharp > 0.45;
     const nv = 4 + ((s.sharp * 4) | 0), va = [], vr = [];
     const skew = (r() - 0.5) * 0.5, crest = 0.9 + 0.35 * r();          // which way it leans, how high its top stands
+    const slab = angular && (s.k * 7.31) % 1 < 0.6, topH = 0.62 + 0.2 * ((s.k * 3.7) % 1);   // a slab: split along its foliation, flat on top
     for (let i = 0; i <= nv; i++) { va.push(Math.PI * (i / nv + (i && i < nv ? (r() - 0.5) * 0.9 / nv : 0))); vr.push(0.68 + 0.42 * r()); }
     vr[0] = 0.9 + 0.15 * r(); vr[nv] = 0.9 + 0.15 * r();
     for (let i = 0; i <= NA; i++) {
@@ -862,11 +870,13 @@ function paintStones() {
       const round = 0.93 + 0.10 * (nS(a * 1.4 + s.k, 0.7) - 0.5) * 2;
       const lean = (1 + skew * Math.cos(a)) * mix(1, crest, Math.pow(Math.sin(a), 2));
       R[i] = (angular ? poly : mix(round, poly, 0.25)) * lean * (1 + 0.03 * (nS(a * 9 + s.k, 3.1) - 0.5) * 2);
+      if (slab) R[i] = Math.min(R[i], topH / Math.max(Math.sin(a), 1e-3));
     }
     const rad = (px, py) => { const a = clamp(Math.atan2(Math.max(py, 0), px), 0, Math.PI) / Math.PI * NA, i = a | 0; return mix(R[i], R[Math.min(i + 1, NA)], a - i); };
     // the rock itself: dark grey basalt, browner where it has weathered; water-worn stones a little paler and smoother
-    const tint = nS(s.k + 9, 1.1), worn = angular ? 0 : 1;            // grey gneiss, some rusty with iron, a few greenish
-    const baseR = mix(0.15, 0.19, tint) + 0.02 * worn, baseG = mix(0.148, 0.16, tint) + 0.02 * worn, baseB = mix(0.145, 0.13, tint) + 0.02 * worn;
+    // dark grey gneiss, and grey-green serpentinite from the ophiolite under the Matterhorn
+    const tint = nS(s.k + 9, 1.1), worn = angular ? 0 : 1, serp = tint > 0.58 ? 1 : 0;
+    const baseR = mix(0.105, 0.080, serp) + 0.012 * worn, baseG = mix(0.104, 0.098, serp) + 0.012 * worn, baseB = mix(0.100, 0.082, serp) + 0.012 * worn;
     const cell = angular ? 0.62 : 0.8;                              // facet size, in stone widths
     const out = [0, 0, 0];
     const shade = (px, py, x, y, under) => {                         // px, py in half-widths and heights; returns coverage
@@ -885,6 +895,10 @@ function paintStones() {
       nx = nx * (angular ? 0.6 : 0.85) + fx; ny = ny * (angular ? 0.6 : 0.85) + fy;
       let nz = nzd * (angular ? 0.7 : 0.9) + 0.35;
       const inv = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz); nx *= inv; ny *= inv; nz *= inv;
+      if (slab && !under) {                                           // the flat top: a plane facing the sky, seen nearly edge on
+        const onTop = sstep(topH - 0.16, topH - 0.07, py);
+        nx = mix(nx, 0.04 * fx, onTop); ny = mix(ny, 0.97, onTop); nz = mix(nz, 0.24, onTop);
+      }
       if (under) ny = -Math.abs(ny) * 0.6 - 0.2;                     // in the mirror we see the stone from below
       const ndl = Math.max(0, nx * SUN[0] + ny * SUN[1] - nz * SUN[2]);
       const skyUp = 0.42 + 0.58 * clamp(ny, 0, 1), lake = 0.16 * clamp(-ny, 0, 1) + 0.08 * nz;
@@ -903,11 +917,12 @@ function paintStones() {
       let ar = baseR * grain * (0.9 + 0.25 * blot), ag = baseG * grain * (0.92 + 0.15 * blot), ab = baseB * grain * (1.05 - 0.12 * blot);
       // a little lichen and moss on the tops of stones out of the water
       if (!s.wet || py > 0.55) {
-        const lich = sstep(0.62, 0.78, nS(px * 3.1 + s.k * 2, py * 3.4)) * sstep(0.25, 0.75, ny) * (s.wet ? 0.4 : 1);
+        const lich = sstep(0.62, 0.76, nS(px * 6.5 + s.k * 2, py * 7)) * sstep(0.15, 0.6, ny) * (s.wet ? 0.5 : 1);
         const moss = !s.wet ? sstep(0.55, 0.72, nS(px * 1.7 + s.k * 5, py * 2.2 + 4)) * sstep(0.45, 0.9, ny) : 0;
-        const orange = sstep(0.66, 0.8, nS(px * 2.3 + s.k * 7, py * 2.6 + 11));
-        ar = mix(ar, 0.24, lich * 0.6); ag = mix(ag, 0.27, lich * 0.6); ab = mix(ab, 0.10, lich * 0.6);
-        ar = mix(ar, 0.36, orange * 0.45 * sstep(0.2, 0.7, ny)); ag = mix(ag, 0.15, orange * 0.45 * sstep(0.2, 0.7, ny)); ab = mix(ab, 0.04, orange * 0.45 * sstep(0.2, 0.7, ny));
+        const orange = sstep(0.76, 0.86, nS(px * 7 + s.k * 7, py * 7.5 + 11));
+        // lichen crusts: pale green-grey map lichen in patches, and a few small spots of orange
+        ar = mix(ar, 0.16, lich * 0.55); ag = mix(ag, 0.175, lich * 0.55); ab = mix(ab, 0.16, lich * 0.55);
+        ar = mix(ar, 0.30, orange * 0.55 * sstep(0.1, 0.6, ny)); ag = mix(ag, 0.13, orange * 0.55 * sstep(0.1, 0.6, ny)); ab = mix(ab, 0.035, orange * 0.55 * sstep(0.1, 0.6, ny));
         ar = mix(ar, 0.060, moss * 0.6); ag = mix(ag, 0.070, moss * 0.6); ab = mix(ab, 0.040, moss * 0.6);
       }
       const wet = s.wet ? sstep(0.30, 0.02, py) : sstep(0.18, 0.0, py) * 0.4;
