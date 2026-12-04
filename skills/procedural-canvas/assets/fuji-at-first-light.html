@@ -107,11 +107,11 @@ const HSEED = xmur3(SEED + '/hash')();
 
 // Voronoi cells for pebbles: distance to the nearest centre, to the cell edge, the cell's id and the offset from its centre
 let vD = 0, vE = 0, vId = 0, vX = 0, vY = 0;
-function voronoi(x, y, s) {
-  const ix = Math.floor(x), iy = Math.floor(y);
+function voronoi(x, y, s, jit = 0.7) {
+  const ix = Math.floor(x), iy = Math.floor(y), j0 = (1 - jit) / 2;
   let d1 = 9, d2 = 9, bx = 0, by = 0, id = 0;
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-    const cx = ix + i + 0.15 + 0.7 * hash2(ix + i, iy + j, s), cy = iy + j + 0.15 + 0.7 * hash2(ix + i, iy + j, s + 77);
+    const cx = ix + i + j0 + jit * hash2(ix + i, iy + j, s), cy = iy + j + j0 + jit * hash2(ix + i, iy + j, s + 77);
     const dx = x - cx, dy = y - cy, d = dx * dx + dy * dy;
     if (d < d1) { d2 = d1; d1 = d; bx = dx; by = dy; id = hash2(ix + i, iy + j, s + 191); } else if (d < d2) d2 = d;
   }
@@ -454,9 +454,21 @@ function farShore() {
       const wood = sstep(0.30, 0.55, nF(wx / 140 + 7, wz / 140)) * (1 - 0.55 * flat) * 0.55 + 0.42;
       if (r() > wood) continue;
       const kind = r();
-      if (flat > 0.5 && kind < 0.03 * flat) { things.push({ t: 'house', x: wx, z: wz, h, k: r(), w: 10 + 9 * r(), d: 7 + 5 * r(), hh: 5 + 3 * r() }); continue; }
+      if (flat > 0.5 && kind < 0.045 * flat) {
+        const k = r(), two = r() < 0.3;
+        // now and then a tree beside it, half hiding one end
+        things.push({ t: 'house', x: wx, z: wz, h, k, w: 9 + 10 * r(), hh: two ? 6.2 + 1.2 * r() : 3.4 + 1.0 * r(), k2: r() });
+        if (r() < 0.35) { const ox = (r() < 0.5 ? -1 : 1) * (0.5 + 0.4 * r()) * (9 + 10 * k); things.push({ t: 'broad', x: wx + ox, z: wz - 6 - 6 * r(), h: groundAt(wx + ox, wz - 8), k: r(), ht: 6 + 6 * r(), k2: r(), lean: (r() - 0.5) * 0.1, tt: r() }); }
+        continue;
+      }
       const conifer = kind < 0.24 + 0.3 * sstep(300, 900, e);
-      things.push({ t: conifer ? 'conifer' : 'broad', x: wx, z: wz, h, k: r(), ht: conifer ? 10 + 14 * r() : 8 + 10 * r(), k2: r() });
+      const tall = r() < 0.07 ? 1.55 : 1;                            // now and then a tree stands above the rest
+      const n = conifer && r() < 0.35 ? 2 + (r() < 0.4 ? 1 : 0) : 1;   // conifers often stand in twos and threes
+      for (let c = 0; c < n; c++) {
+        const ox = c ? (r() - 0.5) * 5 : 0, oz = c ? (r() - 0.5) * 4 : 0;
+        things.push({ t: conifer ? 'conifer' : 'broad', x: wx + ox, z: wz + oz, h: c ? groundAt(wx + ox, wz + oz) : h, k: r(),
+          ht: (conifer ? 8 + 17 * Math.pow(r(), 1.4) : 7 + 11 * r()) * (c ? 0.75 + 0.2 * r() : tall), k2: r(), lean: (r() - 0.5) * 0.12, tt: r() });
+      }
     }
   }
   things.sort((a, b) => b.z - a.z);
@@ -464,24 +476,34 @@ function farShore() {
     const u = s.x / s.z, cx = W / 2 + F * u, by = HY - F * (s.h - EYE) / s.z, ppm = F / s.z;   // pixels per metre
     const lit = sstep(0.0, 1.0, grid(SH, s.x, s.z));
     if (s.t === 'house') {
-      // a low house: pale walls, a dark roof; the wall toward the Sun on the left is lit
-      const hw = s.w * ppm / 2, wh = s.hh * ppm * 0.8, rh = 3.2 * ppm, y0 = Math.floor(by - wh - rh), x0 = Math.floor(cx - hw - 1), x1 = Math.ceil(cx + hw + 1);
-      const wall = s.k < 0.6 ? [0.26, 0.25, 0.23] : [0.20, 0.17, 0.15], roof = s.k < 0.4 ? [0.05, 0.06, 0.08] : s.k < 0.7 ? [0.16, 0.06, 0.04] : [0.10, 0.11, 0.13];
+      // a lakeside house a kilometre or two away: a dark tiled hip roof whose eaves stand out past the walls, a strip of
+      // shadow under them, walls of grey plaster or dark wood, the end toward the low Sun on the left catching it
+      const hw = s.w * ppm / 2, ew = hw * 1.16, wh = s.hh * ppm, rh = Math.max(1.4, (2.2 + 1.2 * s.k2) * ppm);
+      const y0 = Math.floor(by - wh - rh - 1), x0 = Math.floor(cx - ew - 1), x1 = Math.ceil(cx + ew + 1);
+      const wall = s.k < 0.55 ? [0.24, 0.235, 0.22] : s.k < 0.8 ? [0.075, 0.062, 0.052] : [0.18, 0.16, 0.13];
+      const roof = s.k2 < 0.55 ? [0.040, 0.046, 0.056] : s.k2 < 0.8 ? [0.055, 0.045, 0.040] : [0.075, 0.072, 0.070];
       for (let y = y0; y <= Math.ceil(by); y++) for (let x = x0; x <= x1; x++) {
         if (y < 0 || y >= H || x < 0 || x >= W || nearer(x, y, s.z)) continue;
-        const dx = (x + 0.5 - cx) / hw, up = by - (y + 0.5);
-        const roofTop = wh + rh * (1 - Math.abs(dx)), inside = Math.abs(dx) < 1 && up > 0 && up < roofTop;
-        if (!inside) continue;
-        const isRoof = up > wh, a = clamp(Math.min(hw - Math.abs(x + 0.5 - cx), roofTop - up, up) + 0.5, 0, 1);
-        const c = isRoof ? roof : wall, sunny = isRoof ? 0.25 : (dx < -0.55 ? 0.45 : 0.04);
-        for (let k = 0; k < 3; k++) col[k] = c[k] * (SUNCOL[k] * sunny * lit + SKYAMB[k] * (isRoof ? 1.2 : 0.8));
-        haze(col, s.x, s.z, s.h + up / ppm, u, out);
-        put(x, y, out[0], out[1], out[2], a, s.z);
+        const up = by - (y + 0.5), px = x + 0.5 - cx;
+        let isRoof, cov;
+        if (up >= wh) {                                              // the roof: a ridge over the middle, hips at the ends
+          const rt = (up - wh) / rh, half = ew * (1 - rt) + hw * 0.45 * rt;
+          cov = clamp(Math.min(half - Math.abs(px), (1 - rt) * rh, up - wh + 1) + 0.5, 0, 1); isRoof = true;
+        } else {
+          cov = clamp(Math.min(hw - Math.abs(px), up) + 0.5, 0, 1); isRoof = false;
+        }
+        if (cov <= 0) continue;
+        const c = isRoof ? roof : wall, eave = !isRoof && up > wh - Math.max(1, 0.7 * ppm) ? 0.45 : 1;
+        const sunny = isRoof ? 0.18 : (px < -hw * 0.6 ? 0.42 : 0.03);
+        for (let k = 0; k < 3; k++) col[k] = c[k] * (SUNCOL[k] * sunny * lit + SKYAMB[k] * (isRoof ? 1.1 : 0.85)) * eave;
+        haze(col, s.x, s.z, s.h + 9 + up / ppm, u, out);              // houses stand back from the water, on a rise above the thickest mist
+        put(x, y, out[0], out[1], out[2], cov, s.z);
       }
       continue;
     }
     // a tree: a crown over a short trunk. Conifers are narrow, tiered cones; broadleaves a few rounded lumps.
-    const th = s.ht * ppm, tw = (s.t === 'conifer' ? 0.42 + 0.16 * s.k2 : 0.70 + 0.3 * s.k2) * th;
+    const th = s.ht * ppm, tw = (s.t === 'conifer' ? 0.32 + 0.30 * s.k2 : 0.66 + 0.36 * s.k2) * th;
+    const dtl = sstep(10, 45, th), lean = (s.lean || 0) * th, tt = s.tt === undefined ? 0.5 : s.tt;
     if (th < 2.5) continue;
     const k = s.k, alb = [0, 0, 0];
     if (s.t === 'conifer') { alb[0] = 0.020 + 0.012 * k; alb[1] = 0.034 + 0.012 * k; alb[2] = 0.022 + 0.006 * k; }
@@ -490,21 +512,24 @@ function farShore() {
     else if (k < 0.80) { alb[0] = 0.090; alb[1] = 0.072; alb[2] = 0.024; }       // oak, brown-olive
     else { alb[0] = 0.050; alb[1] = 0.060; alb[2] = 0.022; }                     // still green
     const tiers = 4 + ((s.k2 * 4) | 0), lumps = 3 + ((s.k2 * 3) | 0), seed = s.k * 100;
-    const y0 = Math.max(0, Math.floor(by - th - 2)), y1 = Math.min(H - 1, Math.ceil(by)), x0 = Math.max(0, Math.floor(cx - tw / 2 - 2)), x1 = Math.min(W - 1, Math.ceil(cx + tw / 2 + 2));
+    const y0 = Math.max(0, Math.floor(by - th - 2)), y1 = Math.min(H - 1, Math.ceil(by)), x0 = Math.max(0, Math.floor(cx - tw / 2 - Math.abs(lean) - 3)), x1 = Math.min(W - 1, Math.ceil(cx + tw / 2 + Math.abs(lean) + 3));
     const hb = s.h, top = s.h + s.ht;
     for (let y = y0; y <= y1; y++) {
       const t = (by - (y + 0.5)) / th;                               // 0 at the foot, 1 at the top
       if (t < 0 || t > 1) continue;
       for (let x = x0; x <= x1; x++) {
         if (nearer(x, y, s.z)) continue;
-        const dx = (x + 0.5 - cx) / (tw / 2);
+        const dx = (x + 0.5 - cx - lean * t) / (tw / 2);
         let edge, nx, ny;
         if (s.t === 'conifer') {
-          // tiers: each whorl spreads and droops, so the outline is a saw edge narrowing to the tip
-          const tt = t * tiers, saw = tt - Math.floor(tt);
-          const halfw = Math.pow(1 - t, 0.85) * (0.55 + 0.45 * saw) * (t < 0.08 ? 0.25 : 1);
-          edge = (halfw - Math.abs(dx)) * tw / 2;
-          nx = dx / Math.max(halfw, 0.05); ny = 0.35 + 0.4 * saw;
+          // tiers: each whorl spreads and droops; seen from a kilometre and more they melt into a soft, ragged spire.
+          // Some tops are pointed, some rounded by age, a few broken off.
+          const tq = t * tiers, saw = tq - Math.floor(tq);
+          let halfw = Math.pow(1 - t, mix(0.85, 0.6, tt)) * mix(0.82, 0.55 + 0.45 * saw, dtl) * (t < 0.08 ? 0.25 : 1);
+          if (tt > 0.62 && t > 0.72) halfw = Math.max(halfw, 0.30 * Math.sqrt(Math.max(0, 1 - Math.pow((t - 0.72) / 0.28, 2))));
+          if (tt < 0.08 && t > 0.84) halfw *= 0.25;
+          edge = (halfw - Math.abs(dx)) * tw / 2 + (nF(x / 1.7 + seed, y / 1.7) - 0.5) * mix(1.8, 1.0, dtl);
+          nx = dx / Math.max(halfw, 0.05); ny = 0.35 + 0.4 * mix(0.5, saw, dtl);
         } else {
           // a crown of lumps on a short trunk
           if (t < 0.22) { edge = (0.07 * th / tw * 2 - Math.abs(dx)) * tw / 2; nx = dx * 4; ny = 0; }
@@ -515,8 +540,8 @@ function farShore() {
             edge = (rr - q) * th * 0.78; nx = dx * 0.5 / rr; ny = (ct - 0.5) / rr;
           }
         }
-        if (edge <= -0.5) continue;
-        const a = clamp(edge + 0.5, 0, 1);
+        if (edge <= -0.8) continue;
+        const a = clamp(edge * (s.t === 'conifer' ? mix(0.6, 1, dtl) : 1) + 0.5, 0, 1);
         const nz = Math.sqrt(Math.max(0, 1 - nx * nx * 0.6 - ny * ny * 0.5));
         const leaf = 0.7 + 0.6 * nF(x / 2.2 + seed, y / 2.2);           // clumps of foliage, light and dark
         const ndl = Math.max(0, nx * SUN[0] + ny * SUN[1] - nz * SUN[2]) * lit;
@@ -576,11 +601,11 @@ function mirror(x, d, lev) {
 }
 
 // the near bank: the row where it meets the water, per column
-const bankPts = [[0, 880], [300, 940], [640, 990], [1010, 1022], [1400, 1006], [1700, 962], [1920, 912]];
+const bankPts = [[0, 880], [300, 936], [640, 968], [1010, 986], [1400, 980], [1700, 952], [1920, 912]];
 const bankRow = new Float32Array(W);
 // how far up from the water, in pixels, the open shingle runs before the turf begins: 15 to 35 at this size,
 // wider where the noise opens a gap between the clumps
-const shingleBand = (x) => 15 + 20 * sstep(0.25, 0.75, fbm(nBank, x / 170 + 50, 2.5, 3)) + 6 * (nBank(x / 23 + 80, 6.5) - 0.5);
+const shingleBand = (x) => 22 + 20 * sstep(0.25, 0.75, fbm(nBank, x / 170 + 50, 2.5, 3)) + 6 * (nBank(x / 23 + 80, 6.5) - 0.5);
 function layBank() {
   const r = rng('bankline'), ph = r() * 100;
   for (let x = 0; x < W; x++) {
@@ -634,11 +659,15 @@ function paintWater() {
         const depth = clamp((z - zBank) * 0.085 + 0.02, 0.02, 5), path = depth / cosT * 2;
         const bz = z + depth * sinT / cosT;
         let br = 0.22, bg = 0.19, bb = 0.14;
-        const pf = sstep(2.6, 0.9, footZ / 0.10);
+        // the bed is shingle and sand, seen only in the shallows: cells fully jittered (no lattice), joints soft,
+        // the cell size itself wandering, and all of it fading out with depth and with the pixel's footprint
+        const pf = sstep(2.6, 0.9, footZ / 0.10) * sstep(1.4, 0.35, depth);
         if (pf > 0) {
-          voronoi(wx / 0.13 + (nRip2(wx / 0.9, bz / 0.9) - 0.5) * 1.4, bz / 0.13 + (nRip(wx / 0.9 + 4, bz / 0.9) - 0.5) * 1.4, 5);
-          const tone = 0.75 + 0.5 * vId, gap = sstep(0.0, 0.16, vE);
-          br = mix(br, 0.25 * tone * (0.62 + 0.38 * gap), pf); bg = mix(bg, 0.21 * tone * (0.62 + 0.38 * gap), pf); bb = mix(bb, 0.16 * tone * (0.62 + 0.38 * gap), pf);
+          const cs = 0.13 * (0.7 + 0.6 * nRip(wx / 2.3 + 11, bz / 2.3));
+          voronoi(wx / cs + (nRip2(wx / 0.9, bz / 0.9) - 0.5) * 2.2, bz / cs + (nRip(wx / 0.9 + 4, bz / 0.9) - 0.5) * 2.2, 5, 1.0);
+          const tone = 0.80 + 0.4 * vId, gap = sstep(0.0, 0.30, vE), sand = sstep(0.45, 0.70, nRip2(wx / 1.7 + 3, bz / 1.7));
+          const k = mix(tone * (0.74 + 0.26 * gap), 0.95, sand);
+          br = mix(br, 0.25 * k, pf); bg = mix(bg, 0.21 * k, pf); bb = mix(bb, 0.16 * k, pf);
         }
         const tr = Math.exp(-path * 0.62), tg = Math.exp(-path * 0.13), tb = Math.exp(-path * 0.10);
         const lightDown = 0.85;
@@ -677,7 +706,7 @@ function paintBank() {
       const fD = vD, fE = vE, fId = vId, fX = vX, fY = vY;
       voronoi(wx / 0.12 + wob, z / 0.12 - wob, 31);
       const cE = vE, cId = vId, cX = vX, cY = vY;
-      const detF = sstep(1.4, 4.0, 0.045 / mpp), detC = sstep(1.4, 4.0, 0.12 / mpp);
+      const detF = 0.30 * sstep(1.4, 4.0, 0.045 / mpp), detC = 0.22 * sstep(1.4, 4.0, 0.12 / mpp);   // grit, not stones: the pebbles are laid one by one after
       const id = coarse > 0.5 ? cId : fId, eE = coarse > 0.5 ? cE : fE, ex = coarse > 0.5 ? cX : fX, ey = coarse > 0.5 ? cY : fY, det = coarse > 0.5 ? detC : detF;
       const pc = pal[Math.min(pal.length - 1, (Math.pow(id, 1.3) * pal.length) | 0)];
       const tone = 0.85 + 0.3 * hash2((id * 1e6) | 0, 3, 9);
@@ -720,6 +749,70 @@ function paintBank() {
         if (d < 0) { const a = strength * (1 - Math.abs(d)); LB[o] = mix(LB[o], 0.48, a); LB[o + 1] = mix(LB[o + 1], 0.53, a); LB[o + 2] = mix(LB[o + 2], 0.62, a); }
         else { const a = strength * 0.6 * (1 - Math.abs(d)); LB[o] *= 1 - a; LB[o + 1] *= 1 - a; LB[o + 2] *= 1 - a * 0.8; }
       }
+    }
+  }
+}
+
+// Pebbles, one by one, sorted by the water: small and close together at the edge, larger and fewer up the bank.
+// Each is a low rounded mound seen from 2 m up: a lens a few pixels high, lit on its top and on the side toward
+// the Sun, dark where it meets the sand, with a short shadow away from the Sun and, if the water has just left
+// it, darker with a glint of sky on its crown. Sand shows between them.
+function paintPebbles() {
+  const r = rng('pebbles'), nP = makeNoise(rng('pebble-form'));
+  const pal = [[0.062, 0.060, 0.058], [0.085, 0.081, 0.077], [0.110, 0.105, 0.099], [0.140, 0.134, 0.126], [0.175, 0.166, 0.154],
+               [0.150, 0.098, 0.072], [0.125, 0.084, 0.064], [0.195, 0.168, 0.130], [0.245, 0.234, 0.215]];
+  const wts = [2, 3, 4, 3.5, 2.5, 1.4, 1.1, 1.0, 0.8], wsum = wts.reduce((a, b) => a + b, 0);
+  const pickCol = (u) => { let a = u * wsum; for (let i = 0; i < wts.length; i++) { a -= wts[i]; if (a <= 0) return pal[i]; } return pal[0]; };
+  const E2 = EYE - 0.22, sdir = SUN[0] < 0 ? 1 : -1, peb = [], CH = 6;
+  for (let x0 = 0; x0 < W; x0 += CH) {
+    const xc = x0 + CH / 2, yb = bankRow[xc | 0], band = shingleBand(xc | 0);
+    const zE = F * E2 / (yb - HY), zT = F * E2 / (yb + band + 6 - HY), upMax = zE - zT;
+    for (let up = 0.035 + 0.03 * nP(xc / 25, 1.5); up < upMax;) {   // the last few centimetres are sand, wet, with the foam line
+      const t = up / upMax, cell = mix(0.016, 0.07, Math.pow(t, 0.8)) * (0.75 + 0.5 * nP(xc / 55, up * 4));
+      const z = zE - up, ppm = F / z, dUp = cell * 0.7;
+      const cover = mix(0.22, 0.85, sstep(0.0, 0.7, t)) * (0.55 + 0.9 * nP(xc / 37 + 5, up * 6));   // sand shows between, most at the water
+      let n = Math.floor(cover * (CH / ppm) * dUp / (0.6 * cell * cell) + r());
+      while (n-- > 0) {
+        const wu = up + r() * dUp, rw = cell * (0.30 + 0.32 * r());
+        peb.push({ x: x0 + r() * CH, z: zE - wu, rw, hw: rw * (0.30 + 0.35 * r()), col: pickCol(r()), tone: 0.8 + 0.4 * r(), k: r() * 100, wet: sstep(0.26, 0.08, wu + 0.05 * (nP(xc / 30, 9) - 0.5)) });
+      }
+      up += dUp;
+    }
+  }
+  peb.sort((a, b) => b.z - a.z);
+  for (const p of peb) {
+    const ppm = F / p.z, a = p.rw * ppm, b = Math.max(p.rw * ppm * E2 / p.z, 0.35), hp = p.hw * ppm, cy = HY + F * E2 / p.z;
+    if (a < 0.8 || cy >= H) continue;
+    const top = hp + b, x0 = Math.max(0, Math.floor(p.x - a * 1.3 - 1)), x1 = Math.min(W - 1, Math.ceil(p.x + a * 2.6 + 1));
+    const y0 = Math.max(0, Math.floor(cy - top * 1.15 - 1)), y1 = Math.min(H - 1, Math.ceil(cy + b * 1.6 + 1));
+    // the shadow on the sand: short and soft, away from the Sun, and a dark line where the pebble sits
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const sx = (x + 0.5 - (p.x + sdir * a * 0.55)) / (a * 1.25), sy = (y + 0.5 - (cy + b * 0.2)) / (b * 1.3 + 0.8);
+      const sh = 0.55 * sstep(1, 0.25, sx * sx + sy * sy);
+      if (sh > 0) { const o = (y * W + x) * 3; LB[o] *= 1 - sh * 0.8; LB[o + 1] *= 1 - sh * 0.78; LB[o + 2] *= 1 - sh * 0.72; }
+    }
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const dx = (x + 0.5 - p.x) / a, dy = y + 0.5 - cy;
+      const above = dy <= 0, v = above ? -dy / top : dy / b;
+      const ang = Math.atan2(above ? v : -v, dx), rr = 1 + 0.14 * (nP(ang * 1.6 + p.k, p.k * 0.3) - 0.5) * 2 + 0.05 * (nP(ang * 5 + p.k, 3) - 0.5) * 2;
+      const q = Math.sqrt(dx * dx + v * v);
+      if (q >= rr + 0.2) continue;
+      const cov = clamp((rr - q) * Math.min(a, above ? top : b * 2) + 0.5, 0, 1);
+      if (cov <= 0) continue;
+      const nx = dx / rr, ny = above ? v / rr : -0.4 * v / rr, nz = Math.sqrt(Math.max(0.05, 1 - nx * nx - ny * ny));
+      const ndl = Math.max(0, nx * SUN[0] + ny * SUN[1] - nz * SUN[2]);
+      const grain = 0.86 + 0.28 * nP(x / 1.3 + p.k, y / 1.3);
+      let ar = p.col[0] * p.tone * grain, ag = p.col[1] * p.tone * grain, ab = p.col[2] * p.tone * grain;
+      ar *= 1 - 0.5 * p.wet; ag *= 1 - 0.47 * p.wet; ab *= 1 - 0.42 * p.wet;
+      const ao = 0.55 + 0.45 * sstep(-0.15, 0.55, above ? v : -v);
+      const up = 0.40 + 0.60 * clamp(ny, 0, 1);
+      let cr = ar * (SUNCOL[0] * ndl * 1.6 + SKYAMB[0] * up * 1.3) * ao, cg = ag * (SUNCOL[1] * ndl * 1.6 + SKYAMB[1] * up * 1.3) * ao, cb = ab * (SUNCOL[2] * ndl * 1.6 + SKYAMB[2] * up * 1.3) * ao;
+      // a glint of sky on the crown of a wet pebble, a dull sheen on a dry one
+      const crown = Math.pow(clamp(ny * 0.85 - nx * 0.25 * sdir, 0, 1), 8);
+      const gl = crown * (0.04 + 0.40 * p.wet);
+      cr += gl * 0.52; cg += gl * 0.60; cb += gl * 0.74;
+      const o = (y * W + x) * 3;
+      LB[o] = mix(LB[o], cr, cov); LB[o + 1] = mix(LB[o + 1], cg, cov); LB[o + 2] = mix(LB[o + 2], cb, cov);
     }
   }
 }
@@ -848,22 +941,42 @@ function paintStones() {
         const a = cov * 0.82 * (1 - 0.35 * dd), o = (y * W + x) * 3;
         LB[o] = mix(LB[o], out[0] * 0.72, a); LB[o + 1] = mix(LB[o + 1], out[1] * 0.74, a); LB[o + 2] = mix(LB[o + 2], out[2] * 0.80, a);
       }
-      // ripple rings round its foot: thin bright and dark ellipses, flattened by the low view of the water
+      // ripple rings round its foot: a smooth train of waves running out from the stone, flattened by the low view
+      // of the water. They are not drawn on top; they move what is already there. Each pixel looks up the water
+      // a little to one side (the slope of the wave bends the mirror image), and the faces of the waves that tilt
+      // toward the sky catch a little more of it, the backs a little less.
       const flat = Math.max((s.y - HY) / F * 1.6, 0.06);
       skyColour(s.x, HY - 120, sky);
-      for (let ring = 0; ring < (s.small ? 2 : 3); ring++) {
-        const rx = hw * (1.10 + 0.22 * ring + 0.06 * r()), ry = rx * flat, str = 0.46 - 0.12 * ring;
-        for (let y = Math.max(0, Math.floor(s.y - ry - 2)); y <= Math.min(H - 1, Math.ceil(s.y + ry + 2)); y++) for (let x = Math.max(0, Math.floor(s.x - rx - 2)); x <= Math.min(W - 1, Math.ceil(s.x + rx + 2)); x++) {
-          if (y > bankRow[x] - 0.5) continue;
-          const ex = (x - s.x) / rx, ey = (y - s.y) / ry, e = Math.sqrt(ex * ex + ey * ey);
-          const d = (e - 1) * Math.min(rx, ry * 4) / 1.1;             // pixels from the ring
-          if (Math.abs(d) > 1.6) continue;
-          const inside = rad(ex * rx / hw, -ey * ry / hh) * 1.02;
-          if (ey < 0 && Math.sqrt(ex * ex * rx * rx / (hw * hw) + ey * ey * ry * ry / (hh * hh)) < inside) continue;   // hidden behind the stone
-          const broken = 0.35 + 0.65 * sstep(0.25, 0.6, nRip(Math.atan2(ey, ex) * 1.2 + ring * 5 + s.k, ring));
-          const a = (1 - Math.abs(d) / 1.6) * str * broken, o = (y * W + x) * 3;
-          if (d < 0) { LB[o] = mix(LB[o], sky[0] * 0.95, a); LB[o + 1] = mix(LB[o + 1], sky[1] * 0.95, a); LB[o + 2] = mix(LB[o + 2], sky[2] * 0.95, a); }
-          else { LB[o] *= 1 - 0.35 * a; LB[o + 1] *= 1 - 0.33 * a; LB[o + 2] *= 1 - 0.30 * a; }
+      const R0x = hw * 1.02, Rmax = hw * (s.small ? 1.9 : 2.7), lam = Math.max(4.5, hw * 0.26, 3.2 / flat);   // wavelength, pixels along the long axis
+      const amp = (s.small ? 0.8 : 1.3) * Math.min(1.6, 0.6 + hw / 40);
+      const rx0 = Math.max(0, Math.floor(s.x - Rmax - 2)), rx1 = Math.min(W - 1, Math.ceil(s.x + Rmax + 2));
+      const ry0 = Math.max(0, Math.floor(s.y - Rmax * flat - 2)), ry1 = Math.min(H - 1, Math.ceil(s.y + Rmax * flat + 3));
+      const RW = rx1 - rx0 + 1, RHh = ry1 - ry0 + 1, cp = new Float32Array(RW * RHh * 3);
+      for (let y = ry0; y <= ry1; y++) for (let x = rx0; x <= rx1; x++) { const o = (y * W + x) * 3, t = ((y - ry0) * RW + x - rx0) * 3; cp[t] = LB[o]; cp[t + 1] = LB[o + 1]; cp[t + 2] = LB[o + 2]; }
+      const look = (fx, fy, c) => {                                    // bilinear, from the copy
+        fx = clamp(fx - rx0, 0, RW - 1.001); fy = clamp(fy - ry0, 0, RHh - 1.001);
+        const ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy, o = (iy * RW + ix) * 3;
+        return mix(mix(cp[o + c], cp[o + 3 + c], tx), mix(cp[o + RW * 3 + c], cp[o + RW * 3 + 3 + c], tx), ty);
+      };
+      for (let y = ry0; y <= ry1; y++) for (let x = rx0; x <= rx1; x++) {
+        if (y > bankRow[x] - 0.5) continue;
+        // four samples a pixel, so the thin flattened crests stay smooth lines instead of breaking into dots
+        let dxs = 0, dys = 0, sh = 0, wsum = 0;
+        for (let q = 0; q < 4; q++) {
+          const sx = x + 0.25 + 0.5 * (q & 1) - s.x, sy = (y + 0.25 + 0.5 * (q >> 1) - s.y) / flat, rr = Math.hypot(sx, sy);
+          if (rr < R0x || rr > Rmax) continue;
+          if (sy < 0 && rr < rad(sx / hw, -sy * flat / hh) * hw * 1.02) continue;   // behind the stone
+          const ph = (rr - R0x) / lam, env = sstep(0.0, 0.35, ph) * Math.exp(-ph * 0.75) * sstep(Rmax, Rmax * 0.8, rr);
+          const wv = Math.sin(6.2832 * ph) * env, sl = Math.cos(6.2832 * ph) * env;
+          dxs += wv * amp * sx / rr; dys += wv * amp * 0.8; sh += sl * (0.45 + 0.55 * clamp(sy / rr, -0.3, 1)); wsum++;
+        }
+        if (!wsum) continue;
+        dxs /= 4; dys /= 4; sh /= 4;
+        const o = (y * W + x) * 3;
+        for (let c = 0; c < 3; c++) {
+          let v = look(x + dxs, y + dys, c);
+          v = sh > 0 ? mix(v, sky[c] * 0.92, sh * 0.30) : v * (1 + sh * 0.22);
+          LB[o + c] = v;
         }
       }
     } else {
@@ -1371,11 +1484,11 @@ function paintGrasses() {
       }
     }
   };
-  const spots = [[1640, 1100, 300, 9], [1810, 1110, 380, 12], [1470, 1110, 210, 6], [640, 1108, 170, 5], [520, 1112, 130, 4]];
+  const spots = [[1640, 1100, 300, 9], [1810, 1110, 380, 12], [1470, 1112, 200, 5], [300, 1112, 150, 4]];
   for (const [x, y, s, n] of spots) clump(x + (r() - 0.5) * 60, y, s * (0.85 + 0.3 * r()), n);
   // a few wild asters low in the turf
   for (let i = 0; i < 30; i++) {
-    const x = 620 + r() * 900, y = 1022 + r() * r() * 56, s = 2.4 + 2 * r();
+    const x = 620 + r() * 900, yT = bankRow[x | 0] + shingleBand(x) + 6, y = yT + r() * r() * (H - yT), s = 2.4 + 2 * r();
     for (let p = 0; p < 9; p++) {
       const a = p * 0.698 + r() * 0.2;
       ctx.strokeStyle = rgb(206 + 30 * r(), 196 + 30 * r(), 232); ctx.lineWidth = 1.2;
@@ -1406,7 +1519,7 @@ const stages = [
   ['the far shore, tree by tree', farShore],
   ['mirroring the far shore', () => { layBank(); buildMirror(); }],
   ['the lake', paintWater],
-  ['the near bank', () => { paintBank(); paintStones(); }],
+  ['the near bank', () => { paintBank(); paintPebbles(); paintStones(); }],
   ['developing', develop],
   ['the pine', paintPine],
   ['the maple', paintMaple],
