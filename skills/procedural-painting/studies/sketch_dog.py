@@ -1,12 +1,14 @@
-"""A seated dog, in charcoal: a scruffy terrier sitting three quarters to the left, head turned
-toward us, a blocky head with a bearded muzzle, drop ears, dark markings on the back and ears, a
-collar with a ring, chunky front legs and a tail curled up behind. The dog is set up in 3D with
-stage.py (rounded boxes, ellipsoids and limbs melted together, a light from the upper left) so the
-drawing knows where the form turns, where the cast shadow falls and which way the coat grows;
-fusain.py then draws it the way a charcoal sketch is made: light lines to place it, the side of
-the stick for the big tonal blocks, harder for the shadow shapes and the markings, a few strokes
-for the coat, the tip for the accents (eyes, nose, collar, between the toes), a light caught in
-each eye with the eraser, a smudged shadow underneath, and the edges left to fade out.
+"""A seated dog, in charcoal (round 2): a scruffy terrier sitting three quarters to the left, its head
+turned toward us, a blocky skull with a bearded muzzle, a dark nose, eyes under shaggy brows, both
+drop ears hanging (the far one a dark flap against the neck), a collar with a ring, a dark saddle on
+the back, chunky front legs on round paws, the haunch folded under and the tail curled up behind.
+
+Round 2 draws the dog part by part with fusain's drawing-by-parts kit, back to front: each part an
+authored outline laid as a rounded mass in the light from the upper left, with the lie of the coat
+given by a few anchors per part (Sheet.mass flow anchors), then a few locks of fur per part where
+they explain the form (Part.tufts), the beard hanging off the muzzle, the eyes and the nose in
+compressed charcoal, the edges found in the shadow and lost in the light, and the drawing let go
+toward the margins (completion).
 
     python sketch_dog.py --out dog.png [--height 1600] [--film dog.mp4] [--study study.png]
 """
@@ -17,8 +19,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
-from fusain import Sheet, draw_subject, ground_shadow, smoothstep, value_noise, F32  # noqa: E402
-from stage import Scene, Camera, ellipsoid, capsule, sphere, plane, torus, box  # noqa: E402
+from fusain import Sheet, tube, oval, completion, blur, F32  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--out', default='sketch_dog.png')
@@ -29,148 +30,137 @@ ap.add_argument('--seed', type=int, default=4)
 a = ap.parse_args()
 
 H = a.height
-W = int(round(H * 0.80))
-
-# ---- the dog, in its own frame: x forward, y up, z to its left (metres) ---------------------------
-YAW = 34.0                                    # degrees the dog is turned from facing straight left
-c, s_ = np.cos(np.radians(YAW)), np.sin(np.radians(YAW))
-# world: the camera looks along +z; the dog faces left and toward us, its left side away from us
-FWD = np.array([-c, 0.0, -s_], F32)
-LEFT = np.array([-s_, 0.0, c], F32)
-UP = np.array([0, 1, 0], F32)
-A = np.stack([FWD, UP, LEFT], 1)              # columns: the dog's axes in the world
+W = int(round(H * 0.75))
+s = Sheet(W, H, seed=a.seed, paper='grey', stick='vine', tooth=1.05, film=bool(a.film))
+fin = completion(s, 0.38, 0.45, 0.42, 0.6, soft=0.4, ragged=0.35)
+COAT = 0.22                                       # a pale coat
+MARK = 0.82                                       # the dark markings
 
 
-def Wp(x, y, z=0.0):
-    return (FWD * x + UP * y + LEFT * z).astype(F32)
+def coat(*args, **kw):
+    """A part of the coat: a mass with its edge rubbed soft so the parts melt into one another."""
+    kw.setdefault('soft', 0.006)
+    return s.mass(*args, **kw)
 
 
-def R(tilt=0.0, roll=0.0, yaw=0.0):
-    """A turn in the dog's frame -> world matrix: tilt (degrees) about its side axis (+ = front end
-    up), roll about its long axis (+ = its left side down), yaw (+ toward its left) about the vertical."""
-    t, r, w = np.radians(tilt), np.radians(roll), np.radians(yaw)
-    Rt = np.array([[np.cos(t), -np.sin(t), 0], [np.sin(t), np.cos(t), 0], [0, 0, 1]], F32)
-    Rr = np.array([[1, 0, 0], [0, np.cos(r), -np.sin(r)], [0, np.sin(r), np.cos(r)]], F32)
-    Ry = np.array([[np.cos(w), 0, -np.sin(w)], [0, 1, 0], [np.sin(w), 0, np.cos(w)]], F32)
-    return (A @ Ry @ Rt @ Rr).astype(F32)
+# ---- the tail, curled up behind ---------------------------------------------------------------------
+tl = coat(tube([(0.585, 0.8), (0.65, 0.81), (0.7, 0.78), (0.715, 0.72), (0.70, 0.68)],
+                 [0.022, 0.02, 0.017, 0.013, 0.008]), 0.7, model=0.4, soft=0.003, flow=None, smooth=False, stroke=0.012,
+            fade=fin, name='tail')
+tl.tufts(50, length=0.022, curl=0.4, width=0.002, bunch=3, fringe=0.6, grow=(1, -0.3), seed=1)
 
+# ---- the far front leg, behind -----------------------------------------------------------------------
+coat(tube([(0.415, 0.64), (0.42, 0.76), (0.425, 0.85)], [0.026, 0.021, 0.02]), COAT + 0.12, model=0.5,
+       flow=92, smooth=False, stroke=0.012, fade=fin * 0.9, name='far leg')
+coat(oval((0.435, 0.86), 0.03, 0.016), COAT + 0.1, model=0.5, flow=0, stroke=0.01, fade=fin * 0.9, name='far paw')
 
-def ell(cx, cy, cz, rx, ry, rz, **kw):
-    return ellipsoid(Wp(cx, cy, cz), (rx, ry, rz), rot=R(**kw))
+# ---- the body: the back from the neck down to the rump, a dark saddle on it --------------------------
+torso = [(0.32, 0.43), (0.42, 0.385), (0.5, 0.44), (0.57, 0.55), (0.62, 0.68), (0.62, 0.79), (0.55, 0.85),
+         (0.42, 0.84), (0.32, 0.76), (0.28, 0.6)]
+to = coat(torso, COAT, model=0.7, relief=1.0, flow=[(0.42, 0.43, 30), (0.52, 0.55, 60), (0.58, 0.7, 80),
+                                                      (0.36, 0.6, 95)],
+            pools=[(0.54, 0.55, 0.035, 0.12, MARK - COAT, 60), (0.6, 0.64, 0.03, 0.08, 0.25, 70)],
+            stroke=0.024, length=5, rub=0.6, grain=0.2, fade=fin, name='body')
+# the haunch folded under, its round edge found
+hh = coat(oval((0.52, 0.75), 0.11, 0.1, -20), COAT + 0.05, model=0.6, over=0.4, crease=0.0, join=to,
+            flow=None, stroke=0.02, length=4, rub=0.6, grain=0.2, fade=fin,
+            pools=[(0.58, 0.7, 0.04, 0.06, 0.2, 60)], name='haunch')
+coat(oval((0.505, 0.865), 0.045, 0.017), COAT + 0.05, model=0.5, over=0.8, crease=0.6, flow=0, stroke=0.01,
+       fade=fin, name='hind paw')
+# the chest, pale and full, the coat hanging off it
+ch = coat([(0.27, 0.45), (0.34, 0.42), (0.38, 0.5), (0.39, 0.62), (0.36, 0.72), (0.3, 0.73), (0.26, 0.6)],
+            COAT - 0.05, model=0.45, over=0.7, crease=0.5, join=to, flow=[(0.31, 0.5, 100), (0.33, 0.66, 92)],
+            stroke=0.02, length=4, rub=0.6, grain=0.2, fade=fin, name='chest')
 
+# the neck, carrying the head
+nk = coat([(0.28, 0.36), (0.4, 0.33), (0.46, 0.42), (0.44, 0.5), (0.33, 0.5), (0.27, 0.44)], COAT + 0.05,
+            model=0.45, over=0.0, dust=0.3, join=to, flow=[(0.33, 0.4, 100), (0.42, 0.42, 60)], stroke=0.02, length=4,
+            fade=fin, name='neck')
+nk.tufts(40, length=0.024, curl=0.3, width=0.002, bunch=3, fringe=0.3, seed=10)
 
-HEAD_YAW = -24.0                              # the head turned toward us (degrees, about the neck)
-HEAD_TILT = -2.0                              # and dipped a touch
-PIV = np.array([0.05, 0.36, 0.0], F32)
+# ---- the near front leg, straight, the paw on the ground ----------------------------------------------
+lg = coat(tube([(0.33, 0.62), (0.325, 0.74), (0.32, 0.845)], [0.034, 0.025, 0.023]), COAT, model=0.55,
+            over=0.85, crease=0.7, flow=93, smooth=False, stroke=0.014, length=4, fade=fin, name='near leg')
+pw = coat(oval((0.31, 0.858), 0.036, 0.02), COAT, model=0.5, over=0.85, crease=0.5, flow=0, stroke=0.012,
+            fade=fin, name='near paw')
+for x in (0.29, 0.305, 0.32):
+    s.stroke([[(x, 0.848), (x - 0.002, 0.872)]], pressure=0.85, width=0.0025, taper=0.4)      # between the toes
 
+# ---- the coat: a few locks where they explain the form -------------------------------------------------
+to.tufts(240, length=0.024, curl=0.35, width=0.0022, bunch=3, pressure=1.05, fringe=0.2, light=0.1, seed=2)
+hh.tufts(120, length=0.02, curl=0.4, width=0.002, bunch=3, fringe=0.15, light=0.1, seed=3)
+ch.tufts(110, length=0.026, curl=0.25, width=0.002, bunch=3, fringe=0.35, light=0.15, seed=4)
+lg.tufts(60, length=0.018, curl=0.2, width=0.0018, bunch=3, fringe=0.3, seed=5)
 
-def hp(x, y, z=0.0):
-    """A point of the head, turned with it about the top of the neck: (x, y, z) in the dog's frame."""
-    p = np.array([x, y, z], F32) - PIV
-    t, w = np.radians(HEAD_TILT), np.radians(HEAD_YAW)
-    p = np.array([p[0] * np.cos(t) - p[1] * np.sin(t), p[0] * np.sin(t) + p[1] * np.cos(t), p[2]], F32)
-    p = np.array([p[0] * np.cos(w) - p[2] * np.sin(w), p[1], p[0] * np.sin(w) + p[2] * np.cos(w)], F32)
-    return tuple(p + PIV)
+# ---- the collar, round the neck, with its ring -------------------------------------------------------
+col = [(0.28, 0.425), (0.33, 0.44), (0.38, 0.445), (0.43, 0.425)]
+s.set_stick('compressed')
+s.stroke([col], pressure=1.1, width=0.011, taper=0.15, broad=True)
+s.set_stick('vine')
+s.lift([[(0.29, 0.42), (0.33, 0.433), (0.38, 0.438)]], width=0.0022, amount=0.45)
+s.stroke([[(0.335 + 0.012 * np.cos(q), 0.462 + 0.014 * np.sin(q)) for q in np.linspace(-1.2, 4.4, 10)]],
+         pressure=0.95, width=0.003, taper=0.2)                                              # the ring
 
+# ---- the head: the far ear behind, the skull, the near ear, the muzzle and its beard -------------------
+fe = coat([(0.39, 0.2), (0.43, 0.205), (0.455, 0.25), (0.46, 0.31), (0.445, 0.345), (0.42, 0.33),
+             (0.405, 0.27)], MARK, model=0.35, flow=[(0.43, 0.22, 60), (0.445, 0.31, 85)], stroke=0.014,
+            fade=fin, name='far ear')
+sk = coat([(0.26, 0.2), (0.31, 0.175), (0.38, 0.175), (0.425, 0.205), (0.435, 0.27), (0.42, 0.34),
+             (0.37, 0.38), (0.31, 0.375), (0.27, 0.33)], COAT + 0.05, model=0.55, over=0.85, crease=0.6, relief=1.0,
+            flow=[(0.33, 0.2, 10), (0.4, 0.27, 75), (0.3, 0.34, 120), (0.37, 0.36, 95)],
+            pools=[(0.4, 0.3, 0.025, 0.06, 0.15, 80), (0.31, 0.21, 0.05, 0.02, 0.12)], stroke=0.018, length=4,
+            rub=0.6, grain=0.08, fade=fin, name='skull')
+sk.tufts(90, length=0.016, curl=0.3, width=0.0018, bunch=3, fringe=0.3, light=0.12, grow=(1, 0.3), seed=6)
+ne = coat([(0.275, 0.19), (0.25, 0.215), (0.24, 0.26), (0.245, 0.31), (0.265, 0.32), (0.285, 0.28),
+             (0.295, 0.22)], MARK - 0.05, model=0.45, over=0.85, crease=0.6, flow=[(0.27, 0.21, 115),
+                                                                                  (0.26, 0.29, 95)],
+            stroke=0.012, length=4, rub=0.5, grain=0.25, fade=fin, name='near ear')
+s.lift([[(0.252, 0.212), (0.275, 0.195), (0.292, 0.205)]], width=0.004, amount=0.5)      # the fold catches the light
+mz = coat([(0.29, 0.265), (0.22, 0.272), (0.17, 0.29), (0.158, 0.32), (0.172, 0.35), (0.23, 0.372),
+             (0.29, 0.37), (0.31, 0.32)], COAT - 0.02, model=0.5, over=0.85, crease=0.5, join=sk,
+            flow=[(0.21, 0.29, 175), (0.22, 0.35, 105), (0.29, 0.33, 120)], stroke=0.014, length=4, rub=0.6,
+            grain=0.2, fade=fin, name='muzzle')
+# the beard hanging off the muzzle and the chin
+beard = mz.tufts(130, length=0.034, curl=0.2, width=0.0018, bunch=3, fringe=0.9, light=0.15,
+                 where=(s.y > 0.335).astype(F32), seed=7)
+ne.tufts(25, length=0.02, curl=0.2, width=0.0018, bunch=3, fringe=0.5, seed=8)
+fe.tufts(25, length=0.02, curl=0.2, width=0.0018, bunch=3, fringe=0.5, seed=9)
 
-def hell(cx, cy, cz, rx, ry, rz, tilt=0.0, roll=0.0):
-    return ellipsoid(Wp(*hp(cx, cy, cz)), (rx, ry, rz), rot=R(tilt + HEAD_TILT, roll, HEAD_YAW))
+# ---- the face: nose, mouth, eyes under the brows ----------------------------------------------------
+s.set_stick('compressed')
+s.mass([(0.152, 0.302), (0.177, 0.293), (0.19, 0.31), (0.183, 0.328), (0.158, 0.332)], 1.2, model=0.3, over=0.9,
+       flow=0, stroke=0.008, length=2, rub=0.3, grain=0.0, name='nose')
+s.set_stick('vine')
+s.lift([[(0.161, 0.303), (0.174, 0.299)]], width=0.003, amount=0.6)                          # wet light on it
+s.stroke([[(0.168, 0.343), (0.2, 0.356), (0.235, 0.36), (0.265, 0.352)]], pressure=0.95, width=0.003, taper=0.4)
+s.stroke([[(0.171, 0.332), (0.169, 0.344)]], pressure=0.8, width=0.0025, taper=0.4)
+s.eye((0.285, 0.258), 0.0115, 0.0095, angle=-8, iris=0.85, pupil=(0.6, 0.65), lid=0.9, flecks=0,
+      catch=(-0.35, -0.35))
+s.eye((0.36, 0.25), 0.011, 0.009, angle=-5, iris=0.85, pupil=(0.6, 0.65), lid=0.9, flecks=0,
+      catch=(-0.35, -0.35))
+s.stroke([[(0.27, 0.243), (0.285, 0.236), (0.302, 0.24)], [(0.345, 0.233), (0.362, 0.228), (0.378, 0.233)]],
+         pressure=0.9, width=0.004, taper=0.5)                                               # the brows
+rng = np.random.default_rng(a.seed)
+br = [[(x, 0.236 + rng.uniform(-0.004, 0.004)), (x - 0.012 + rng.uniform(-0.004, 0.004), 0.222)]
+      for x in np.r_[np.linspace(0.27, 0.3, 4), np.linspace(0.345, 0.375, 4)]]
+s.stroke(br, pressure=0.7, width=0.0018, taper=0.6)                                          # brow hairs
+s.stroke([[(0.185, 0.322), (0.13 - 0.01 * k, 0.305 + 0.012 * k)] for k in range(3)], pressure=0.45, width=0.0012,
+         taper=0.7)                                                                          # whiskers
 
+# ---- edges found in the shadow, the ground --------------------------------------------------------------
+for p, nm in ((to, "body"), (hh, "haunch"), (sk, "skull"), (lg, "leg"), (pw, "paw"), (tl, "tail")):
+    p.edge(pressure=0.8, width=0.0028, lost=0.35, name=f'{nm} edge')
+gm = np.exp(-(((s.x - 0.47) / 0.2) ** 2 + ((s.y - 0.875) / 0.014) ** 2)).astype(F32)
+s.hatch(gm > 0.1, tone=gm * 0.55, flow=0.0, spacing=0.01, width=0.012, length=0.09, pressure=0.7, name='ground')
+s.smudge(blur(gm, 0.006 * H), amount=0.6, reach=0.008, direction=0.0)
 
-def hbox(cx, cy, cz, hx, hy, hz, r, tilt=0.0):
-    return box(Wp(*hp(cx, cy, cz)), (hx, hy, hz), rot=R(tilt + HEAD_TILT, 0, HEAD_YAW), r=r)
-
-
-def cap(p0, p1, r0, r1=None):
-    return capsule(Wp(*p0), Wp(*p1), r0, r1)
-
-
-sc = Scene(Camera((0.02, 0.33, -1.85), (0.02, 0.235, 0.0), fov=24), key=(-0.4, 0.75, -0.8),
-           shadow=0.25, soft=14, backdrop=(0.86, 0.86, 0.83))
-sc.add('ground', plane((0, 0, 0), (0, 1, 0)), '#d8d6cf')
-COAT = '#a8a096'
-body = [
-    ell(-0.085, 0.12, 0.0, 0.12, 0.11, 0.10),                     # haunch and rump
-    cap((-0.07, 0.15, 0), (0.015, 0.29, 0), 0.088, 0.078),        # the back, sitting up
-    ell(0.045, 0.245, 0.0, 0.07, 0.10, 0.075, tilt=15),           # chest, deep and narrow
-    cap((0.03, 0.31, 0), (0.06, 0.38, 0), 0.058, 0.052),          # neck, short
-]
-sc.add('dog.body', body, COAT, k=0.045, grain=(0, -1, 0))
-head = [
-    hell(0.075, 0.44, 0.0, 0.06, 0.054, 0.056),                   # skull, domed
-    hbox(0.085, 0.43, 0.0, 0.045, 0.038, 0.05, 0.025),            # squared off at the cheeks
-    hell(0.098, 0.474, 0.0, 0.042, 0.022, 0.058),                 # the brow, a shelf over the eyes
-    hbox(0.158, 0.416, 0.0, 0.05, 0.026, 0.034, 0.02, tilt=-6),    # muzzle, square, below the stop
-    hell(0.158, 0.396, 0.0, 0.048, 0.028, 0.036, tilt=-14),       # the beard: coat hanging off the muzzle
-    hell(0.11, 0.39, 0.0, 0.04, 0.032, 0.046, tilt=-25),          # and the chin
-]
-sc.add('dog.head', head, COAT, k=0.016)
-sc.add('dog.nose', ell(*hp(0.207, 0.43, 0.0), 0.0105, 0.0095, 0.0145, tilt=HEAD_TILT, yaw=HEAD_YAW), '#1d1b1a')
-for side in (1, -1):
-    # small dark eyes set under the brow, a little apart
-    sc.add(f'dog.eye{side}', sphere(Wp(*hp(0.124, 0.456, side * 0.033)), 0.0092), '#151413')
-    # drop ears: set high on the skull, the leather folding over and hanging by the cheek
-    sc.add(f'dog.ear{side}', [hell(0.062, 0.482, side * 0.052, 0.028, 0.018, 0.024, roll=side * 35),
-                              hell(0.07, 0.448, side * 0.082, 0.03, 0.052, 0.011, tilt=-16, roll=side * 24)],
-           '#5c554e', k=0.01, grain=(0, -1, 0))
-    # front legs: chunky, straight down from the chest to big paws
-    sc.add(f'dog.fleg{side}', [cap((0.055, 0.22, side * 0.042), (0.08, 0.045, side * 0.048), 0.032, 0.026),
-                               ell(0.1, 0.019, side * 0.05, 0.042, 0.02, 0.03)], COAT, k=0.012, grain=(0, -1, 0))
-    # hind legs folded: the thigh along the flank, the hock lying on the ground, the paw forward
-    sc.add(f'dog.hleg{side}', [ell(-0.045, 0.1, side * 0.098, 0.11, 0.082, 0.046, tilt=28),
-                               cap((-0.14, 0.034, side * 0.105), (0.0, 0.024, side * 0.11), 0.031, 0.024),
-                               ell(0.04, 0.019, side * 0.11, 0.046, 0.02, 0.03)], COAT, k=0.012,
-           grain=(1, 0, 0))
-# the tail: out behind along the ground, then curling up
-tail = [cap((-0.18, 0.09, 0.0), (-0.26, 0.075, -0.01), 0.026, 0.023),
-        cap((-0.26, 0.075, -0.01), (-0.32, 0.1, -0.02), 0.023, 0.019),
-        cap((-0.32, 0.1, -0.02), (-0.34, 0.16, -0.025), 0.019, 0.014),
-        cap((-0.34, 0.16, -0.025), (-0.315, 0.205, -0.025), 0.014, 0.007)]
-sc.add('dog.tail', tail, '#6f685f', k=0.01)
-# the collar round the neck, tilted with it, and its ring hanging at the throat
-sc.add('dog.collar', torus(Wp(0.045, 0.345, 0), 0.059, 0.008, rot=R(tilt=-20)), '#3a3532')
-sc.add('dog.ring', torus(Wp(0.108, 0.315, -0.004), 0.013, 0.0032, rot=R(tilt=-20, roll=90)), '#2c2826')
-
-sheet = Sheet(W, H, seed=a.seed, film=bool(a.film))
-B = sc.render(sheet, res=700)
+s.save(a.out)
 if a.study:
-    from PIL import Image
-    Image.fromarray((np.clip(B.study, 0, 1) * 255).astype(np.uint8)).save(a.study)
-
-x, y = sheet.x, sheet.y
-dog = np.clip(B.group('dog'), 0, 1)
-# markings: a dark saddle over the back and shoulder and a patch on the haunch, ragged at the edge
-rng = np.random.default_rng(a.seed + 7)
-nz = value_noise(H, W, 0.03 * H, rng, octaves=2) - 0.5
-marks = np.zeros((H, W), F32)
-for (px, py, pz), rx, ry, ang in [((-0.02, 0.29, -0.07), 0.07, 0.05, -1.0), ((-0.11, 0.17, -0.1), 0.05, 0.04, 0.2),
-                                  ((0.06, 0.37, -0.03), 0.035, 0.018, -0.3)]:
-    cx, cy = B.project(Wp(px, py, pz))
-    u = ((x - cx) * np.cos(ang) + (y - cy) * np.sin(ang)) / rx
-    v = (-(x - cx) * np.sin(ang) + (y - cy) * np.cos(ang)) / ry
-    marks = np.maximum(marks, smoothstep(1.2, 0.7, np.hypot(u, v) + 0.5 * nz))
-marks *= B.group('dog.body') + B.masks['dog.hleg-1'] * 0.8
-marks = np.maximum(marks, 0.7 * B.group('dog.ear'))          # and the ears
-# the drawing fades out toward the far hind leg and the tail, as a sketch is left
-fade = 1 - 0.45 * smoothstep(0.6, 0.88, x / (W / H)) * smoothstep(0.45, 0.9, y)
-draw_subject(sheet, B, dog, fade=fade, fur=0.65, shade=0.64, body=0.1, dark_field=marks,
-             accents=['dog.eye1', 'dog.eye-1', 'dog.nose', 'dog.collar', 'dog.ring'],
-             name='dog')
-# a light caught in each eye, and on the top of the nose, lifted with a pinched eraser
-for side in (1, -1):
-    ex, ey = B.project(Wp(*hp(0.131, 0.461, side * 0.031)))
-    sheet.erase(np.exp(-((x - ex) ** 2 + (y - ey) ** 2) / (2 * 0.0024 ** 2)), amount=0.9)
-nx, ny = B.project(Wp(*hp(0.21, 0.439, -0.006)))
-sheet.erase(np.exp(-((x - nx) ** 2 + (y - ny) ** 2) / (2 * 0.003 ** 2)), amount=0.6)
-# the toes: a couple of short dark cuts on each front paw
-cuts = []
-for side in (1, -1):
-    for dz in (-0.012, 0.012):
-        p0 = B.project(Wp(0.118, 0.03, side * 0.05 + dz))
-        p1 = B.project(Wp(0.126, 0.012, side * 0.05 + dz))
-        cuts.append([p0, p1])
-sheet.stroke(cuts, pressure=1.1, width=0.0028, wobble=0.1)
-ground_shadow(sheet, B, 'ground', depth=0.9, subject=dog)
-sheet.save(a.out)
+    from PIL import Image, ImageDraw
+    im = Image.new('RGB', (W, H), (236, 234, 228))
+    dr = ImageDraw.Draw(im)
+    for pts in (torso,):
+        dr.polygon([(x * H, y * H) for x, y in pts], outline=(40, 40, 40))
+    im.save(a.study)
 if a.film:
-    sheet.film(a.film)
+    s.film(a.film)

@@ -500,7 +500,8 @@ def _things(B, names):
 
 
 def draw_subject(sheet, B, mask, fade=1.0, fur=0.0, accents=(), darks=(), scale=1.0, broad=1.0, flow=None, light=None,
-                 lines=True, body=0.0, dark_field=None, shade=0.8, name='subject'):
+                 lines=True, body=0.0, dark_field=None, shade=0.8, ao=0.0, core_rub=0.0,
+                 name='subject'):
     """Draw a subject from a stage render the way a charcoal sketch is made, in passes:
     placing lines, big tonal blocks with the stick laid flat, the shadow shapes the same way pressed harder,
     the darkest darks (where the form turns away and where things meet), fur (short strokes along
@@ -515,7 +516,9 @@ def draw_subject(sheet, B, mask, fade=1.0, fur=0.0, accents=(), darks=(), scale=
     flow     angle field (default B.flow); light: 0..1 field (default B.light)
     body     a value laid over the whole subject in the light too (0 white .. 0.5 a mid-grey thing)
     dark_field  an H x W field 0..1 of markings drawn dark whatever the light (patches on a coat)
-    shade    the value of the shadow side (see values)"""
+    shade    the value of the shadow side (see values)
+    ao       how much to darken where the stage's depth says a point sits in a hollow (see occlusion)
+    core_rub how hard to rub the core of the shadow smooth with the stump after the darks"""
     H = sheet.H
     m = np.clip(mask, 0, 1)
     fl = B.flow if flow is None else flow
@@ -549,10 +552,13 @@ def draw_subject(sheet, B, mask, fade=1.0, fur=0.0, accents=(), darks=(), scale=
     sheet.hatch(m * (t2 > 0.05), tone=t2, flow=fl, spacing=0.016 * kb, width=0.022 * kb, length=0.1 * k,
                 pressure=0.95, jitter=0.18, broad=True, name=f'{name} shadow shapes')
     # 4. darkest darks: the core of the shadow, under things, where forms overlap, inside the ears
+    occ = occlusion(B, m) * ao if ao else np.zeros_like(m)
     t3 = m * fd * np.clip(np.maximum.reduce([smoothstep(0.86, 0.97, v) * 0.85, dk * 0.8, inner * 0.9,
-                                             dark_field * 0.9]), 0, 1)
+                                             dark_field * 0.9, occ]), 0, 1)
     sheet.hatch(m * (t3 > 0.12), tone=t3, flow=fl, spacing=0.01 * kb, width=0.012 * kb, length=0.055 * k,
                 pressure=1.2, jitter=0.22, broad=True, name=f'{name} darks')
+    if core_rub:                              # the core of the shadow rubbed smooth (Gemini's smudged cores)
+        sheet.smudge(blur(m * smoothstep(0.6, 0.9, v), 0.004 * H) * fd, amount=core_rub, reach=0.006, lift=0.05)
     # 5. texture on top, sparse: a few strokes with the form (or with the growth of a coat)
     tf = m * fd * (0.15 + 0.85 * smoothstep(0.2, 0.9, sh))
     sheet.hatch(m, tone=tf, flow=fl, spacing=0.016 * k, width=0.005 * k, length=0.04 * k, side=True,
@@ -647,6 +653,438 @@ def ground_shadow(sheet, B, ground, depth=0.8, subject=None, under=0.6, scale=1.
     sheet.smudge(blur(sm, 0.006 * H), amount=0.7, reach=0.008, direction=angle)
 
 
-__all__ = ['Sheet', 'PAPERS', 'STICKS', 'form', 'shadow_of', 'silhouette_flow', 'draw_subject', 'ground_shadow', 'values', 'internal_edges', 'F32', 'blur', 'fill', 'rgb',
+# ----------------------------------------------------------------------------------------
+# drawing by parts: the study names each part of its subject and how it is drawn. Ideas learned
+# from the answers OpenAI Codex and Gemini gave to the same brief (see references/fusain.md).
+# Everything here takes points in picture units (fractions of the height, like the rest).
+# ----------------------------------------------------------------------------------------
+def smooth_path(pts, closed=False, per=8):
+    """A smooth curve through points (Catmull-Rom), as an (N, 2) array."""
+    P = np.asarray(pts, np.float64)
+    if len(P) < 3:
+        return P.astype(F32)
+    Q = np.concatenate([P[-1:], P, P[:2]]) if closed else np.concatenate([P[:1], P, P[-1:]])
+    t = np.linspace(0, 1, per, endpoint=False)[:, None]
+    out = []
+    for i in range(len(P) if closed else len(P) - 1):
+        p0, p1, p2, p3 = Q[i], Q[i + 1], Q[i + 2], Q[i + 3]
+        out.append(0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t ** 2
+                          + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
+    if not closed:
+        out.append(P[-1:])
+    return np.concatenate(out).astype(F32)
+
+
+def resample(P, step):
+    """A path resampled every `step` (same units)."""
+    P = np.asarray(P, F32)
+    cum = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(P, axis=0).T))])
+    u = np.linspace(0, cum[-1], max(2, int(cum[-1] / max(step, 1e-9)) + 1))
+    return np.stack([np.interp(u, cum, P[:, 0]), np.interp(u, cum, P[:, 1])], -1).astype(F32)
+
+
+def _frame_of(P):
+    """Unit tangents and normals along a path."""
+    d = np.gradient(np.asarray(P, F32), axis=0)
+    tg = d / (np.hypot(d[:, 0], d[:, 1])[:, None] + 1e-9)
+    return tg, np.stack([-tg[:, 1], tg[:, 0]], -1)
+
+
+def tube(path, radii, smooth=True):
+    """The outline of a limb, a toe, a twig: a closed shape round a centre line (points) with a
+    radius at each point (or one radius); feed it to Sheet.mass with smooth=False."""
+    P = smooth_path(path) if smooth else np.asarray(path, F32)
+    r = np.broadcast_to(np.asarray(radii, F32), (len(path),))
+    r = np.interp(np.linspace(0, 1, len(P)), np.linspace(0, 1, len(r)), r)[:, None]
+    tg, nm = _frame_of(P)
+    n = 7
+    a = np.linspace(0, np.pi, n)[1:-1, None]
+    cap1 = P[-1] + (nm[-1] * np.cos(a) + tg[-1] * np.sin(a)) * r[-1]
+    cap0 = P[0] + (-nm[0] * np.cos(a) - tg[0] * np.sin(a)) * r[0]
+    return np.concatenate([P + nm * r, cap1, (P - nm * r)[::-1], cap0]).astype(F32)
+
+
+def oval(c, rx, ry, angle=0.0, n=28):
+    """Points round an ellipse (picture units), turned by `angle` degrees."""
+    q = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    a = np.radians(angle)
+    x, y = rx * np.cos(q), ry * np.sin(q)
+    return np.stack([c[0] + x * np.cos(a) - y * np.sin(a), c[1] + x * np.sin(a) + y * np.cos(a)], -1).astype(F32)
+
+
+def _guide(anchors, xs, ys, power=1.5, reach=0.04):
+    A = np.asarray(anchors, F32).reshape(-1, 3)
+    c2 = np.zeros(xs.shape, F32)
+    s2 = np.zeros(xs.shape, F32)
+    for ax, ay, deg in A:
+        w = 1.0 / ((xs - ax) ** 2 + (ys - ay) ** 2 + reach * reach) ** power
+        c2 += w * np.cos(np.radians(deg) * 2)
+        s2 += w * np.sin(np.radians(deg) * 2)
+    return (0.5 * np.arctan2(s2, c2)).astype(F32)
+
+
+def guide_field(sheet, anchors, power=1.5, reach=0.04):
+    """An angle field (radians, H x W) from a few (x, y, degrees) anchors: which way the strokes
+    run at each landmark (the lie of the fur at the brow, along the muzzle, down the neck), blended
+    between them by distance. Axial: 10 and 190 degrees agree."""
+    return _guide(anchors, sheet.x, sheet.y, power, reach)
+
+
+def completion(sheet, cx, cy, rx, ry, soft=0.35, ragged=0.35, seed=0):
+    """How finished each point is: 1 about the centre of interest, falling to 0 toward the margins
+    along a ragged, noisy edge, so the drawing stops the way a hand stops. Use as a part's fade."""
+    rng = np.random.default_rng(sheet.seed * 31 + seed)
+    nz = np.clip(value_noise(sheet.H, sheet.W, 0.04 * sheet.H, rng, octaves=3) * 0.25, -0.6, 0.6)   # unit std noise
+    d = np.sqrt(((sheet.x - cx) / rx) ** 2 + ((sheet.y - cy) / ry) ** 2)
+    return (1 - smoothstep(1 - soft, 1 + soft * 0.3, d + ragged * nz)).astype(F32)
+
+
+class Part:
+    """A part of the subject laid by Sheet.mass: its mask, its values, how lit each point is and
+    which way its strokes run, kept for the passes that follow (tufts, cross-contours, its edge)."""
+
+    def __init__(self, sheet, outline, mask, value, lit, flow, box):
+        self.s, self.outline, self.mask, self.value, self.lit, self.flow, self.box = \
+            sheet, outline, mask, value, lit, flow, box
+
+    def tufts(self, count, length=0.014, curl=0.3, width=0.0022, pressure=0.9, bunch=3, fringe=0.0, light=0.15,
+              scatter=10.0, contrast=0.5, where=None, grow=(0.0, 1.0), spread=0.05, seed=0):
+        """Locks of fur (or the grain of bark): a few hairs fanning from one root along the part's
+        flow, curling one way and tapering out, pressed by its value, so they explain the form
+        instead of covering it. `grow` is the way the coat grows where the flow could go either way
+        (down by default); `fringe` lets that share of the locks run out over the outline; `light`
+        that share lifted pale with the eraser; `where` (H x W, 0..1) says where on the part they go."""
+        s, H = self.s, self.s.H
+        rng = np.random.default_rng(s.seed * 97 + seed)
+        sel = self.mask * (1 if where is None else np.asarray(where, F32))
+        ys, xs = np.nonzero(sel > 0.5)
+        if not len(xs):
+            return 0
+        wts = self.value[ys, xs] + 0.15
+        pick = rng.choice(len(xs), max(1, count // bunch), p=wts / wts.sum())
+        paths, ps, ws, lifts = [], [], [], []
+        u = np.linspace(0, 1, 8)
+        for i in pick:
+            x0, y0 = float(xs[i]), float(ys[i])
+            a = float(self.flow[int(y0), int(x0)]) + np.radians(rng.normal(0, scatter))
+            if np.cos(a) * grow[0] + np.sin(a) * grow[1] < 0:
+                a += np.pi
+            L = length * H * rng.uniform(0.7, 1.35)
+            bend = curl * L * rng.uniform(0.3, 1.0) * rng.choice((-1, 1))
+            tv = float(self.value[int(y0), int(x0)])
+            lit = rng.random() < light
+            spill = rng.random() < fringe
+            for b in range(bunch):
+                k = b - (bunch - 1) / 2
+                ab = a + k * spread + rng.normal(0, 0.05)
+                c, sn = np.cos(ab), np.sin(ab)
+                Lb = L * rng.uniform(0.6, 1.0)
+                lag = rng.uniform(0, 0.35) * L                 # the hairs of a lock start a little apart
+                off = k * width * H * 1.6 + rng.normal(0, 0.4) * width * H
+                wave = bend * u ** 2 * rng.uniform(0.8, 1.2)
+                P = np.stack([x0 + c * (lag + u * Lb) - sn * (off + wave), y0 + sn * (lag + u * Lb) + c * (off + wave)],
+                             -1)
+                P = P.astype(F32)
+                if not spill:
+                    ix = np.clip(P[:, 0].astype(int), 0, s.W - 1)
+                    iy = np.clip(P[:, 1].astype(int), 0, s.H - 1)
+                    P = P[: max(0, int(np.argmin(np.r_[self.mask[iy, ix] > 0.4, False])))]
+                if len(P) < 3:
+                    continue
+                if lit:
+                    if b == 0:                       # one lifted hair per lock, not the whole bundle
+                        lifts.append(P / H)
+                else:
+                    paths.append(P)
+                    ps.append(pressure * np.clip(0.3 + tv * (1 - contrast) + contrast * tv * rng.uniform(0.4, 1.6),
+                                                 0.15, 1.35))
+                    ws.append(width * H * rng.uniform(0.6, 1.4))
+        if paths:
+            s._lay(paths, np.asarray(ws, F32), np.asarray(ps, F32), [False] * len(paths), taper=0.75, land=0.3,
+                   wobble=0.1, start_taper=0.08)
+        if lifts:
+            s.lift(lifts, width=width * 1.1, amount=0.5)
+        return len(paths)
+
+    def edge(self, pressure=0.9, width=0.003, lost=0.3, seg=(0.02, 0.07), light=None, name='edge'):
+        """The part's outline found with the tip: firm on the side turned from the light, lost where
+        the light hits it (Gemini's lost-and-found edges)."""
+        s = self.s
+        lx, ly = self.s._light2 if light is None else light
+        gy, gx = np.gradient(blur(self.mask, 0.004 * s.H))
+        n = np.hypot(gx, gy) + 1e-6
+        facing = (-gx * lx - gy * ly) / n                     # outward normal . light
+        w = np.clip(0.5 - 0.6 * facing, 0, 1) * smoothstep(1e-4, 1e-3, n)
+        return s.contour(self.mask, weight=blur(w, 0.002 * s.H), pressure=pressure, width=width, seg=seg, gap=0.3,
+                         lost=lost, wobble=0.2, double=0.12, name=name)
+
+
+def _poly_mask(sheet, P, ss=2):
+    """A soft mask of a closed polygon (pixel points) and the box it lies in (y0, y1, x0, x1)."""
+    from PIL import ImageDraw
+    H, W = sheet.H, sheet.W
+    pad = 3
+    x0 = int(max(0, np.floor(P[:, 0].min()) - pad))
+    x1 = int(min(W, np.ceil(P[:, 0].max()) + pad))
+    y0 = int(max(0, np.floor(P[:, 1].min()) - pad))
+    y1 = int(min(H, np.ceil(P[:, 1].max()) + pad))
+    m = np.zeros((H, W), F32)
+    if x1 - x0 < 2 or y1 - y0 < 2:
+        return m, (0, 0, 0, 0)
+    im = Image.new('L', ((x1 - x0) * ss, (y1 - y0) * ss), 0)
+    ImageDraw.Draw(im).polygon([((px - x0) * ss, (py - y0) * ss) for px, py in P], fill=255)
+    m[y0:y1, x0:x1] = np.asarray(im.resize((x1 - x0, y1 - y0), Image.BOX), F32) / 255
+    return m, (y0, y1, x0, x1)
+
+
+def mask_of(sheet, outline, smooth=True):
+    """The soft mask (H x W, 0..1) of a closed outline of points in picture units."""
+    P = np.asarray(outline, F32)
+    return _poly_mask(sheet, (smooth_path(P, closed=True) if smooth else P) * sheet.H)[0]
+
+
+def _sheet_mass(self, outline, value=0.4, model=0.35, relief=1.0, pools=(), flow=None, over=0.0, crease=0.0,
+                fade=1.0, stroke=0.02, length=6.0, rub=0.6, dust=0.9, grain=0.3, pressure=1.2, density=0.5, smooth=True,
+                light=None, join=None, soft=0.0, name='mass'):
+    """A part of the subject blocked in as a mass, the way a draughtsman lays it: the outline
+    (points, smoothed unless smooth=False), a local `value` 0..1, modelled as a rounded form in the
+    sheet's light (`model` how strongly: a lit rim, a dark core where it turns away, a little light
+    reflected back at the far edge; `relief` 1 round .. 0 flat), plus `pools` of extra dark (+) or
+    light (-): (x, y, rx, ry, amount[, degrees]). Laid as dust rubbed in, then the side of the stick
+    along `flow` (degrees, a list of (x, y, degrees) anchors, an H x W field, or None to wrap the
+    outline), the dark core rubbed with the stump, a few grain strokes on top. Returns a Part.
+    over     how much of what is under it to lift first (a part in front hides what is behind it)
+    crease   a dark laid on what is behind, right against its edge (the occlusion where they touch)
+    fade     a number or field (see completion) multiplying its values
+    join     a Part (or outline) it runs on into, so it is modelled as one form with it there
+    soft     how far its edge is rubbed out (fraction of the height): 0 keeps a smooth skin's edge crisp
+             (Gemini's strict boundary), a coat wants a soft one so the parts melt together"""
+    H, W = self.H, self.W
+    P = np.asarray(outline, F32)
+    P = (smooth_path(P, closed=True) if smooth else P) * H
+    m, box = _poly_mask(self, P)
+    y0, y1, x0, x1 = box
+    tone = np.zeros((H, W), F32)
+    lit = np.zeros((H, W), F32)
+    if y1 - y0 < 3 or x1 - x0 < 3 or m.max() < 0.05:
+        return Part(self, P, m, tone, lit, np.zeros((H, W), F32), box)
+    sl = (slice(y0, y1), slice(x0, x1))
+    sub = m[sl]
+    xs, ys = self.x[sl], self.y[sl]
+    # a rounded form from the outline: a height that rises from the edge, its normal, the light on it.
+    # Where it runs on into another part (`join`: a Part or an outline) that edge is no edge at all
+    if join is not None:
+        jm = join.mask if isinstance(join, Part) else _poly_mask(self, smooth_path(np.asarray(join, F32), True) * H)[0]
+        dist = ndi.distance_transform_edt(np.maximum(m, jm) > 0.5)[sl] * (sub > 0.5)
+    else:
+        dist = ndi.distance_transform_edt(sub > 0.5)
+    r = max(float(dist.max()), 1.0)
+    q = np.clip(dist / r, 0, 1)
+    h = np.sqrt(1 - (1 - q) ** 2) * r * relief
+    h = ndi.gaussian_filter(h, max(1.0, r * 0.12))
+    gy, gx = np.gradient(h)
+    nz = 1 / np.sqrt(gx * gx + gy * gy + 1)
+    lx, ly = self._light2 if light is None else light
+    L = np.asarray([lx, ly, 0.75], F32)
+    L /= np.linalg.norm(L)
+    lam = (-gx * L[0] - gy * L[1] + L[2]) * nz
+    # the planes ranked the way a draughtsman ranks them: the lit side in a few light values, then the
+    # shadow shape a step darker, darkest in its core, lifted a little by light thrown back at the edge
+    t_lit = value * (0.35 + 0.9 * (1 - np.clip(lam, 0, 1)))
+    t_sh = min(1.05, value * 1.2 + 0.55) + 0.18 * np.exp(-((lam + 0.2) / 0.2) ** 2) - 0.2 * smoothstep(-0.5, -0.85, lam)
+    t_m = t_lit + (t_sh - t_lit) * smoothstep(0.12, -0.12, lam)
+    t = (1 - model) * value + model * t_m
+    for pl in pools:
+        cx, cy, rx, ry, amt = pl[:5]
+        a = np.radians(pl[5] if len(pl) > 5 else 0.0)
+        dx, dy = xs - cx, ys - cy
+        u = (dx * np.cos(a) + dy * np.sin(a)) / rx
+        v = (dy * np.cos(a) - dx * np.sin(a)) / ry
+        t = t + amt * np.exp(-0.5 * (u * u + v * v))
+    fd = np.broadcast_to(np.asarray(fade, F32), (H, W))[sl]
+    t = np.clip(t * fd, 0, 1.2) * (sub > 0.02)
+    tone[sl] = t
+    lit[sl] = lam
+    if flow is None:
+        fl = silhouette_flow(m, 0.015, H)
+    elif np.ndim(flow) == 0:
+        fl = np.full((H, W), np.radians(flow), F32)
+    elif np.shape(flow) == (H, W):
+        fl = np.asarray(flow, F32)
+    else:
+        fl = np.zeros((H, W), F32)
+        fl[sl] = _guide(flow, xs, ys)
+    if crease:                                     # the dark where it sits in front of what is drawn already
+        ring = blur(m, 0.004 * H) * (1 - m)
+        under = smoothstep(0.08, 0.4, blur(self.d, 0.002 * H))
+        self.tone(smoothstep(0.03, 0.35, ring) * under * fd.mean(), value=crease, soft=0.001)
+    ms = blur(m, max(soft, 0.001) * H) if soft else m
+    if over:
+        self.erase(blur(m, max(soft * 0.7, 0.001) * H), amount=over, crumbs=0.05)
+    if dust:
+        tone_s = blur(tone, soft * H) if soft else tone
+        self.tone(ms, value=dust * tone_s, soft=0.0008)
+    self.hatch(m * (tone > 0.22), tone=np.clip((tone - 0.1) * 1.15, 0, 1.2), flow=fl, spacing=stroke * 0.7,
+               width=stroke, length=stroke * length, pressure=pressure, jitter=0.1, broad=True, min_len=0.3,
+               density=density,
+               name=name)
+    if rub:
+        cm = (0.6 + 0.4 * smoothstep(0.15, 0.65, tone[sl])) * sub * rub     # the stump, hardest in the darks
+        d = self.d[sl]
+        self.d[sl] = d * (1 - cm) + ndi.gaussian_filter(d, max(1.0, 0.004 * H)) * 0.95 * cm
+        self._frame()
+    if grain:
+        self.hatch(m, tone=np.clip(tone, 0, 1), flow=fl, spacing=stroke * 0.5, width=max(stroke * 0.18, 0.0012),
+                   length=stroke * 2, side=True, pressure=0.8, jitter=0.2, density=grain, name=f'{name} grain')
+    return Part(self, P, m, tone, lit, fl, box)
+
+
+def _sheet_between(self, a, b, n, width=0.004, pressure=0.6, span=(0.3, 0.95), broad=False, seed=0):
+    """Strokes pulled between two guide curves (points), each a little different: the cross-
+    contours that wrap a form, or the run of a branch's bark (Codex's hatching between guides)."""
+    rng = np.random.default_rng(self.seed * 53 + seed)
+    k = 80
+    A = smooth_path(np.asarray(a, F32))
+    Bc = smooth_path(np.asarray(b, F32))
+    A = resample(A, np.hypot(*np.diff(A, axis=0).T).sum() / (k - 1))[:k]
+    Bc = resample(Bc, np.hypot(*np.diff(Bc, axis=0).T).sum() / (k - 1))[:k]
+    k = min(len(A), len(Bc))
+    paths, ps, ws = [], [], []
+    for i in range(n):
+        u = (i + rng.uniform(0.2, 0.8)) / n
+        Pp = A[:k] * (1 - u) + Bc[:k] * u
+        L = rng.uniform(*span)
+        s0 = int(rng.uniform(0, 1 - L) * k)
+        paths.append(Pp[s0:s0 + max(3, int(L * k))] * self.H)
+        ps.append(pressure * rng.uniform(0.6, 1.1))
+        ws.append(width * self.H * rng.uniform(0.7, 1.3))
+    extra = dict(core=0.8, streaky=0.3, feather=0.2, edge=0.2, load=1.35) if broad else {}
+    self._lay(paths, np.asarray(ws, F32), np.asarray(ps, F32), [broad] * n, taper=0.45, land=0.3, wobble=0.12,
+              **extra)
+
+
+def _sheet_digit(self, path, width, pad, value=0.45, fade=1.0, hold=None):
+    """A finger or a toe: a tube narrowing along `path` (points, from the hand out) to a round pad
+    pressed on what it holds: the pad's lit top lifted, a dark under it where it presses (Codex's
+    digits). `hold` is the (dx, dy) direction of the surface under the pad (default: below)."""
+    P = smooth_path(path)
+    r = width * (0.5 - 0.18 * np.linspace(0, 1, len(path)))
+    part = self.mass(tube(path, r), value, model=0.3, flow=None, smooth=False, stroke=width * 0.7, length=3,
+                     rub=0.4, grain=0.0, fade=fade, dust=0.4, over=0.85, name='digit')
+    tg, _ = _frame_of(P)
+    ex, ey = P[-1]
+    ang = np.degrees(np.arctan2(tg[-1, 1], tg[-1, 0]))
+    c = (ex + tg[-1, 0] * pad * 0.6, ey + tg[-1, 1] * pad * 0.6)
+    self.mass(oval(c, pad * 1.1, pad * 0.8, ang, 16), value * 0.95, model=0.4, flow=ang, over=0.6, stroke=pad * 0.7,
+              length=2.5, rub=0.5, grain=0.0, fade=fade, dust=0.4, name='pad')
+    part.edge(pressure=1.0, width=max(width * 0.13, 0.0012), lost=0.0, seg=(0.008, 0.025), name='digit edge')
+    hx, hy = (0.0, 1.0) if hold is None else hold
+    nh = np.hypot(hx, hy) + 1e-9
+    hx, hy = hx / nh, hy / nh
+    px, py = -hy, hx
+    arc = [(c[0] + hx * pad * 0.75 + px * pad * s, c[1] + hy * pad * 0.75 + py * pad * s)
+           for s in (-1.1, -0.4, 0.4, 1.1)]
+    self.stroke([arc], pressure=1.0, width=pad * 0.45, taper=0.4)
+    top = [(c[0] - hx * pad * 0.45 + px * pad * s * 0.8, c[1] - hy * pad * 0.45 + py * pad * s * 0.8)
+           for s in (-1, 0, 1)]
+    self.lift([top], width=pad * 0.35, amount=0.6)
+    return part
+
+
+def _sheet_feather(self, shaft, vanes=(0.012, 0.02), value=0.75, barb=40.0, light_edge=0.55, fade=1.0, stroke=0.004,
+                   over=0.85, crease=0.5, model=0.2, sheen=0.0):
+    """One feather: a curved shaft (points, root to tip) with two vanes of unequal width (leading,
+    trailing), laid as a mass whose strokes run out from the shaft toward the tip at `barb` degrees;
+    the shaft lifted pale and the trailing edge lifted light where it lies over the next feather
+    (Codex's and Gemini's feathers: layered, each with a light edge, not mottled). `sheen` lifts a
+    soft band of light across it (a glossy black feather catching the sky)."""
+    P = smooth_path(shaft)
+    n = len(P)
+    t = np.linspace(0, 1, n)[:, None]
+    tg, nm = _frame_of(P)
+    prof = np.sqrt(np.clip(1 - t ** 4, 0, 1)) * (0.55 + 0.45 * np.clip(t / 0.15, 0, 1)) * (1 - 0.2 * t)
+    prof[-1] = 0.0
+    lead = P + nm * vanes[0] * prof
+    trail = P - nm * vanes[1] * prof
+    hull = np.concatenate([lead, trail[::-1]])
+    ang = np.degrees(np.arctan2(tg[:, 1], tg[:, 0]))
+    idx = range(0, n, max(1, n // 7))
+    anchors = [(*(P[i] + nm[i] * vanes[0] * 0.5), ang[i] + (90 - barb)) for i in idx]
+    anchors += [(*(P[i] - nm[i] * vanes[1] * 0.5), ang[i] - (90 - barb)) for i in idx]
+    pools = []
+    if sheen:
+        mid = P[n // 2]
+        pools.append((mid[0], mid[1], vanes[1] * 1.2, vanes[1] * 4, -sheen, float(ang[n // 2]) + 90))
+    part = self.mass(hull, value, model=model, relief=0.4, pools=pools, flow=anchors, smooth=False, over=over,
+                     crease=crease, stroke=stroke * 1.8, length=3, rub=0.7, grain=0.4, dust=0.7, fade=fade,
+                     name='feather')
+    self.lift([P[int(n * 0.08):int(n * 0.8)] / 1.0], width=stroke * 0.3, amount=0.45)
+    if light_edge:
+        self.lift([trail[int(n * 0.15):int(n * 0.92)]], width=stroke * 0.5, amount=light_edge)
+    return part
+
+
+def _sheet_eye(self, c, rx, ry, angle=0.0, iris=0.5, pupil=(0.5, 0.5), lid=0.9, flecks=16, catch=(-0.35, -0.42),
+               fade=1.0):
+    """An eye built the way Codex and Gemini built theirs: the globe in a mid value, darker under the
+    upper lid, flecks running out from the pupil, the pupil (rx, ry fractions; (0.7, 0.3) for a
+    frog's lens) in compressed charcoal, the lid line heavy above and light below, and a catchlight
+    taken back to clean paper."""
+    a = np.radians(angle)
+    ca, sa = np.cos(a), np.sin(a)
+
+    def at(u, v):
+        return (c[0] + u * ca - v * sa, c[1] + u * sa + v * ca)
+
+    self.mass(oval(c, rx, ry, angle), iris, model=0.25, pools=[(*at(0, -ry * 0.55), rx * 0.9, ry * 0.4, 0.35, angle)],
+              flow=angle + 90, over=1.0, stroke=min(rx, ry) * 0.35, length=3, rub=0.7, grain=0.0, fade=fade,
+              name='eye')
+    rng = np.random.default_rng(self.seed * 13 + int(c[0] * 1000))
+    fl = []
+    for q in np.linspace(0, 2 * np.pi, flecks, endpoint=False) + rng.uniform(0, 0.3):
+        r0, r1 = rng.uniform(0.45, 0.6), rng.uniform(0.8, 0.95)
+        fl.append([at(rx * r0 * np.cos(q), ry * r0 * np.sin(q)), at(rx * r1 * np.cos(q), ry * r1 * np.sin(q))])
+    self.stroke(fl, pressure=0.55, width=min(rx, ry) * 0.06, taper=0.5, wobble=0.05)
+    st = self.stick
+    self.set_stick('compressed')
+    self.mass(oval(c, pupil[0] * rx, pupil[1] * ry, angle), 1.3, model=0.0, flow=angle, over=0.0,
+              stroke=min(pupil[0] * rx, pupil[1] * ry) * 0.7, length=2, rub=0.2, grain=0.0, dust=0.8, fade=fade,
+              name='pupil')
+    up = [at(rx * 1.02 * np.cos(q), ry * 1.02 * np.sin(q)) for q in np.linspace(np.pi * 1.02, np.pi * 1.98, 8)]
+    lo = [at(rx * np.cos(q), ry * np.sin(q)) for q in np.linspace(0.15, np.pi - 0.15, 7)]
+    self.stroke([up], pressure=1.1 * lid, width=max(rx, ry) * 0.16, taper=0.3, wobble=0.04)
+    self.stroke([lo], pressure=0.6 * lid, width=max(rx, ry) * 0.07, taper=0.4, wobble=0.04)
+    self.set_stick(st)
+    gx, gy = at(catch[0] * rx, catch[1] * ry)
+    rr = min(rx, ry) * 0.16
+    self.erase(np.exp(-((self.x - gx) ** 2 + (self.y - gy) ** 2) / (2 * rr * rr)) * 1.4, amount=1.0, crumbs=0.0)
+
+
+Sheet._light2 = (-0.6, -0.8)
+Sheet.mass = _sheet_mass
+Sheet.between = _sheet_between
+Sheet.digit = _sheet_digit
+Sheet.feather = _sheet_feather
+Sheet.eye = _sheet_eye
+
+
+def occlusion(B, mask, radius=0.015):
+    """Ambient occlusion read from a stage render's depth (Gemini's AO buffer, cheaply): points that
+    sit deeper than what is around them (a crease, an armpit, under the jaw, between toes) get less
+    light and are drawn darker. 0..1 inside `mask`."""
+    H = B.H
+    m = (np.clip(mask, 0, 1) > 0.5).astype(F32)
+    if not m.any():
+        return np.zeros_like(m)
+    d = np.where(m > 0, np.nan_to_num(B.depth, nan=0.0, posinf=0.0), 0).astype(F32)
+    r = radius * H
+    around = ndi.gaussian_filter(d, r) / (ndi.gaussian_filter(m, r) + 1e-6)
+    deep = (d - around) / (np.median(d[m > 0]) + 1e-6)
+    return (smoothstep(0.004, 0.03, deep) * m).astype(F32)
+
+
+__all__ = ['Sheet', 'Part', 'smooth_path', 'resample', 'tube', 'oval', 'mask_of', 'guide_field', 'completion',
+           'occlusion',
+           'PAPERS', 'STICKS', 'form', 'shadow_of', 'silhouette_flow', 'draw_subject', 'ground_shadow', 'values', 'internal_edges', 'F32', 'blur', 'fill', 'rgb',
            'sd_box', 'sd_circle', 'sd_curve', 'sd_ellipse', 'sd_poly', 'sd_segment', 'smin', 'smoothstep',
            'value_noise', 'curve', 'along', 'across', 'light_dir', 'np', 'ndi']

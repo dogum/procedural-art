@@ -20,11 +20,16 @@ ground_shadow(s, B, 'ground', subject=dog)
 s.save('dog.png')
 ```
 
-Read one of the three studies before writing your own: `studies/sketch_dog.py` (a terrier's coat: fur, a
-shaggy outline, dark markings as a `dark_field`, a blocky head from rounded boxes), `studies/sketch_frog.py`
-(smooth skin: tone rubbed with the stump, each part's edge found with the tip, a glossy eye, a branch
-in long bold strokes, leaves as a few loose side strokes), `studies/sketch_crow.py` (a black bird, every flight feather
-its own blade so strokes radiate along each). Each takes `--out --height --film --study --seed`.
+There are two ways to give it a subject. **From a 3D stage** (above): `draw_subject` reads the form
+from the stage's buffers; quick to set up, but the drawing is only as good as the model's silhouette.
+**By parts** (see [Drawing by parts](#drawing-by-parts)): the study authors each part's outline and
+how it is drawn, back to front, the way a draughtsman builds an animal; slower to write, far better
+anatomy. The three studies are drawn by parts: `studies/sketch_dog.py` (a terrier: soft-edged coat
+masses, locks of fur, a bearded muzzle, drop ears), `studies/sketch_frog.py` (smooth skin with crisp
+edges, a folded leg, fingers and toes with pads wrapping the bark, a built eye), `studies/sketch_crow.py`
+(a black bird, every feather its own mass with a lifted light edge, laid in overlapping rows). The
+round-1 stage versions are kept in `docs/compare/charcoal-animals/claude/`. Each study takes
+`--out --height --film --study --seed`.
 
 ## What is simulated
 
@@ -67,7 +72,7 @@ the coordinate fields.
 
 ## From a 3D stage to a drawing
 
-`draw_subject(sheet, B, mask, fade=1, fur=0, accents=(), darks=(), scale=1, broad=1, body=0, shade=0.8, dark_field=None, lines=True)`
+`draw_subject(sheet, B, mask, fade=1, fur=0, accents=(), darks=(), scale=1, broad=1, body=0, shade=0.8, dark_field=None, lines=True, ao=0, core_rub=0)`
 draws a subject from a `stage.Scene.render` the way a charcoal sketch is built:
 
 1. **Placing lines**: long, light, a little wrong, mostly lost under the tone later.
@@ -88,6 +93,8 @@ draws a subject from a `stage.Scene.render` the way a charcoal sketch is built:
 | `shade` | the value of the shadow side: 0.8 for a strong light, 0.6 to keep a pale coat pale in shadow |
 | `dark_field` | an H × W field 0..1 of markings drawn dark whatever the light: patches on a coat, dark ears |
 | `scale` | stroke size for a smaller or larger subject |
+| `ao` | darken the hollows the stage's depth finds (`occlusion(B, mask)`: creases, under the jaw, between toes) as part of the darkest darks |
+| `core_rub` | rub the core of the shadow smooth with the stump after the darks |
 
 Values come from `values(B)`: the planes ranked as a draughtsman ranks them (the lit side in a few
 light values, the turn, the core darkest, reflected light lifting the shadow side that faces down,
@@ -99,7 +106,52 @@ feathers and bark the grain they grow along.
 stage's ground near the subject's feet with flat strokes and rubs it, plus the dark a subject keeps
 right under itself.
 
-## Making a subject read
+## Drawing by parts
+
+The study names each part of the subject and lays it down back to front; each call takes points in
+picture units. The light comes from `Sheet._light2` (default upper left, `(-0.6, -0.8)`).
+
+| Call | What it does |
+|---|---|
+| `mass(outline, value=0.4, model=0.35, relief=1, pools=(), flow=None, over=0, crease=0, fade=1, stroke=0.02, length=6, rub=0.6, dust=0.9, grain=0.3, pressure=1.2, density=0.5, smooth=True, join=None, soft=0)` | A part blocked in as a mass, returned as a `Part`. The outline (smoothed unless `smooth=False`) is raised into a rounded form (a height from the distance to its edge, `relief` 1 round .. 0 flat), lit, and its planes ranked as a draughtsman ranks them: the lit side in a few light values, the shadow shape a step darker with its core darkest and a little light thrown back at the edge (`model` how strongly; `value` the local value). `pools` add dark (+) or light (−) where the study wants it: `(x, y, rx, ry, amount[, degrees])`. Laid as rubbed dust, then the side of the stick along `flow` (degrees; `[(x, y, degrees), ...]` anchors; an H × W field; or `None` to wrap the outline) in the shadow, then the stump, then a few grain strokes. `over` lifts what is under it first (a part in front hides what is behind), `crease` lays a dark on what is behind right against its edge, `join` (a Part or outline) models it as one form with a part it runs on into, `soft` rubs its edge out so coat parts melt into one another (leave 0 for a smooth skin's crisp edge). |
+| `Part.tufts(count, length, curl, width, pressure, bunch=3, fringe=0, light=0.15, where=None, grow=(0, 1), spread=0.05)` | Locks of fur: a few hairs from one root along the part's flow, curling one way and tapering, pressed by the part's value (more where it is darker). `fringe` lets that share run out over the outline; `light` that share lifted pale; `grow` picks which way an axial flow grows. |
+| `Part.edge(pressure=0.9, width=0.003, lost=0.3)` | The part's outline found with the tip where it turns from the light and lost where the light hits it. |
+| `between(a, b, n, width=0.004, pressure=0.6, span=(0.3, 0.95), broad=False)` | Strokes pulled between two guide curves: cross-contours that wrap a form, the run of a branch's bark. |
+| `digit(path, width, pad, value=0.45, hold=None)` | A finger or toe: a tapering tube to a round pad, its lit top lifted and a contact dark under it toward `hold` (the surface it grips). |
+| `feather(shaft, vanes=(lead, trail), value=0.75, barb=40, light_edge=0.55, over=0.85, crease=0.5, sheen=0)` | One feather: a curved shaft with two vanes of unequal width and a rounded tip, its strokes running out from the shaft at `barb` degrees, the shaft lifted pale and the trailing edge lifted light where it lies over the next. Lay a wing outer primaries first, then each inner one over it, then the secondaries, then rows of coverts. |
+| `eye(c, rx, ry, angle=0, iris=0.5, pupil=(0.5, 0.5), lid=0.9, flecks=16, catch=(-0.35, -0.42))` | An eye: the globe darker under the lid, flecks out from the pupil, the pupil in compressed charcoal (`(0.72, 0.34)` for a frog's lens), the lid heavy above and light below, a catchlight back to clean paper. |
+| `tube(path, radii)`, `oval(c, rx, ry, angle)`, `smooth_path(pts)`, `resample(P, step)`, `mask_of(sheet, outline)` | Outlines for limbs, toes, twigs and round parts; curves; masks. |
+| `guide_field(sheet, anchors)` | An angle field from a few `(x, y, degrees)` anchors, blended by distance (axial). |
+| `completion(sheet, cx, cy, rx, ry, soft=0.35, ragged=0.35)` | How finished each point is: 1 about the centre of interest falling to 0 toward the margins along a noisy edge. Pass it as a part's `fade` so the drawing stops the way a hand stops. |
+
+A workable order: what is behind (a far leg, a tail, a twig) at a lower `fade`, the big masses
+(body, haunch, head with `join`), the limbs in front with `over` and `crease`, the coat (`tufts`),
+then the face (nose and pupils in compressed charcoal, the mouth with `stroke`, the eyes with
+`eye`), the edges with `Part.edge`, and the ground. Frame a subject that lies along a slope (a
+frog on a branch) in its own coordinates: `F(u, v)` in the frog study.
+
+## Learned from
+
+The drawing-by-parts layer came from studying the answers OpenAI Codex (Astra) and Gemini (Neon)
+gave to the same brief (`docs/compare/charcoal-animals/`); their code stays as they published it,
+and these are fusain's own reimplementations of the ideas.
+
+- **OpenAI Codex (Astra)**: author each part of the animal by hand as a silhouette and model its
+  tone from that silhouette, with pools of dark and light where the form needs them (`mass`, `pools`);
+  stroke directions from a few anchors blended by distance (`guide_field`, `flow=[...]` anchors);
+  hair laid as small curved bundles rather than single strokes (`tufts`); cross-contour hatching
+  pulled between two guide curves (`between`); fingers and toes as tapered tubes ending in pads
+  with a lifted top and a dark contact under them (`digit`); a built eye with flecks, a lens
+  pupil, lids and a catchlight (`eye`); parts composited back to front so the one in front hides
+  the one behind (`over`).
+- **Gemini (Neon)**: occlusion and overlap creases as the darkest darks (`occlusion`, `ao=` in
+  `draw_subject`, `crease` on a mass); a noise-modulated completion field so the drawing is left
+  unfinished toward the margins (`completion`); the core of the shadow rubbed smooth with the stump
+  (`core_rub`, the rub inside `mass`); lost-and-found contours weighted by the light (`Part.edge`);
+  crisp boundaries for smooth skins and part boundaries that stop strokes bleeding across parts
+  (masses confine their strokes; `soft` only where a coat should melt); a dedicated eye pass.
+
+## Making a stage subject read
 
 The drawing is only as good as the 3D model's silhouette. Spend the rounds there:
 render with `--study study.png` and check the shape before the strokes.
@@ -123,13 +175,15 @@ render with `--study study.png` and check the shape before the strokes.
 
 ## Limits
 
-- Anatomy is the bottleneck: a model of ellipsoids and rounded boxes gives a dog, frog or bird
-  that reads at sketch level, but the poses are stiffer than a hand would draw them, and details
-  (a frog's fingers wrapping the bark) need more parts than the studies use.
+- From a stage, anatomy is the bottleneck: a model of ellipsoids and rounded boxes gives a dog, frog
+  or bird that reads at sketch level, but the poses are stiffer than a hand would draw them. Drawing
+  by parts fixes the anatomy at the cost of authoring every outline; its masses are modelled as
+  rounded forms from their outline only, so a flat or hollow part needs `relief` and `pools`.
+- Masses still show their outline more than a hand's would; `soft` and `join` hide the seams.
 - The tonal strokes follow the stage's flow field, so they wrap the form evenly; a hand puts the
   big strokes where they explain the form (down a leg, round a chest) and leaves the rest. The
   studies get closer by choosing `grain` per part.
 - The stage's light is 0 across the whole shadow side, so gradation in shadow comes from normals
   only; deep occlusion inside the form is drawn from depth jumps, not traced.
-- Render time at 1600 px: about 30 s for the dog or frog and 60 s for the crow (70 feather blades),
-  most of it the stage trace.
+- Render time at 1600 px (1200 × 1600): about 15 s for the dog, 20 s for the frog, 35 s for the
+  crow (about 80 feathers, each its own mass); the stage studies took 30 to 60 s, most of it the trace.
