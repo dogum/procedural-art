@@ -16,3 +16,6 @@ pt_work/
 pbr_work/
 # eval run output
 evals/results/
+
+# answers fetched from other models' branches; the published copies live in docs/compare/
+compare/answers/

@@ -1,0 +1,75 @@
+[
+ {
+  "model": "Claude",
+  "version": "",
+  "via": "Claude Code, this repository",
+  "turns": null,
+  "date": "2026-12-04",
+  "branch": "",
+  "notes": "made over several rounds with this repository's procedural-canvas skill, its bake_dem.py and real elevation; also relights at any hour (?time=)",
+  "files": [
+   "../../canvas/fuji-at-first-light.html"
+  ],
+  "main": "../../canvas/fuji-at-first-light.html",
+  "bytes": 239090,
+  "render_s": 5.3,
+  "deterministic": true,
+  "page_errors": false,
+  "log": [
+   "fuji-at-first-light.html: 5.3 s, page errors: none -> /home/user/procedural-art/docs/compare/fuji-from-kawaguchi/claude.png",
+   "repeat render identical"
+  ],
+  "thumb": "claude.jpg"
+ },
+ {
+  "model": "Gemini",
+  "version": "Neon",
+  "via": "Antigravity (cloud devbox)",
+  "turns": 5,
+  "date": "2026-12-04",
+  "branch": "compare/gemini-neon/fuji-from-kawaguchi",
+  "notes": "",
+  "files": [
+   "gemini-neon/NOTES.md",
+   "gemini-neon/bake_dem.py",
+   "gemini-neon/build.py",
+   "gemini-neon/dem_data.json",
+   "gemini-neon/fuji-from-kawaguchi.html",
+   "gemini-neon/scene.js"
+  ],
+  "main": "gemini-neon/fuji-from-kawaguchi.html",
+  "bytes": 246666,
+  "render_s": 8.8,
+  "deterministic": true,
+  "page_errors": false,
+  "log": [
+   "fuji-from-kawaguchi.html: 8.8 s, page errors: none -> /home/user/procedural-art/docs/compare/fuji-from-kawaguchi/gemini-neon.png",
+   "repeat render identical"
+  ],
+  "thumb": "gemini-neon.jpg"
+ },
+ {
+  "model": "OpenAI Codex",
+  "version": "Astra",
+  "via": "Codex cloud",
+  "turns": 4,
+  "date": "2026-12-04",
+  "branch": "compare/codex-astra/fuji-from-kawaguchi",
+  "notes": "",
+  "files": [
+   "openai-codex-astra/NOTES.md",
+   "openai-codex-astra/fuji-from-kawaguchi.html",
+   "openai-codex-astra/prepare_terrain.py"
+  ],
+  "main": "openai-codex-astra/fuji-from-kawaguchi.html",
+  "bytes": 1548412,
+  "render_s": 5.2,
+  "deterministic": true,
+  "page_errors": false,
+  "log": [
+   "fuji-from-kawaguchi.html: 5.2 s, page errors: none -> /home/user/procedural-art/docs/compare/fuji-from-kawaguchi/openai-codex-astra.png",
+   "repeat render identical"
+  ],
+  "thumb": "openai-codex-astra.jpg"
+ }
+]

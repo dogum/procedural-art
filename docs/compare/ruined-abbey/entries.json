@@ -1,0 +1,24 @@
+[
+ {
+  "model": "OpenAI Codex",
+  "version": "",
+  "via": "Codex",
+  "turns": null,
+  "date": "2026-11-21",
+  "branch": "",
+  "notes": "animated; the thumbnail is the first frame",
+  "files": [
+   "../../canvas/the-last-vespers.html"
+  ],
+  "main": "../../canvas/the-last-vespers.html",
+  "bytes": 91082,
+  "render_s": 11.5,
+  "deterministic": true,
+  "page_errors": false,
+  "log": [
+   "the-last-vespers.html: 11.5 s, page errors: none -> /home/user/procedural-art/docs/compare/ruined-abbey/openai-codex.png",
+   "repeat render identical"
+  ],
+  "thumb": "openai-codex.jpg"
+ }
+]

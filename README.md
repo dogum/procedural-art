@@ -211,7 +211,11 @@ A Monte Carlo path tracer in plain numpy. Scenes are small JSON files: spheres, 
 
 <img src="docs/media/cv_fuji_at_first_light.jpg" alt="Mount Fuji with snow in its gullies, mirrored in a still lake at dawn, a pine on the left and a red maple branch on the right: drawn by one HTML file" width="840">
 
-Each of these is a single HTML file of Canvas and plain JavaScript. It holds no image and loads nothing; open it and the browser computes the picture in 3 to 10 seconds, the same every time for the same `?seed=`. The Fuji above is the real mountain: the file carries elevation data for the ground its camera sees from Lake Kawaguchi, and the Sun stands where it was that morning; the bank, the trees and the weather are invented. **[Open the gallery](https://dogum.github.io/procedural-art/canvas/)** and watch them paint.
+Each of these is a single HTML file of Canvas and plain JavaScript. It holds no image and loads nothing; open it and the browser computes the picture in 3 to 10 seconds, the same every time for the same `?seed=`. The Fuji above is the real mountain: the file carries elevation data for the ground its camera sees from Lake Kawaguchi, and the Sun stands where it was that morning; the bank, the trees and the weather are invented. Pick another hour under the picture and the same mountain is relit from before dawn to dusk:
+
+<img src="docs/media/cv_fuji_hours.jpg" alt="The same Fuji canvas at seven hours: before dawn, first light, mid-morning, noon, afternoon, golden hour and dusk" width="840">
+
+**[Open the gallery](https://dogum.github.io/procedural-art/canvas/)** and watch them paint.
 
 <table>
 <tr>
@@ -230,7 +234,19 @@ The gallery started as a comparison. *Crystal Tarn* (Claude) and *Larkspur Mere*
 
 <img src="docs/media/cv_same_prompt_mountains.jpg" alt="The mountains of both pieces at full size: soft glowing ridges on the left, crisp snow, rock and cast shadows on the right" width="840">
 
-The four Codex pieces are kept exactly as generated, with credit. What both approaches teach (terrain as geometry in metres, water in linear light with Fresnel, refraction and absorption, each landform reflected about its own waterline, light shafts only where something breaks the light) is written up as the `procedural-canvas` skill, with a headless harness that renders a piece, times it and checks that a second render is identical, and `bake_dem.py`, which puts a real mountain into a file. *Fuji at first light* was made with it.
+The four Codex pieces are kept exactly as generated, with credit. What both approaches teach (terrain as geometry in metres, water in linear light with Fresnel, refraction and absorption, each landform reflected about its own waterline, light shafts only where something breaks the light) is written up as the `procedural-canvas` skill. The comparison is now a running format: **[Same brief, different models](https://dogum.github.io/procedural-art/compare/)** gives one brief, word for word, to several models and shows every answer rendered by the same harness, with credit (`compare/README.md` says how to run a brief on another model). The first new round: three charcoal sketches from code, by Gemini (Neon), OpenAI Codex (Astra) and Claude:
+
+<img src="docs/media/compare_charcoal_grid.jpg" alt="Three rows of charcoal sketches of a crow, a dog and a tree frog, one row per model: Gemini Neon, OpenAI Codex Astra and Claude" width="840">
+
+Codex's are the most convincing animals; Gemini's crow is one of the strongest single drawings; Claude's first round had the most charcoal-like strokes but the weakest anatomy, although Claude alone had seen the post that inspired the brief. Claude then studied the other two answers' published code and drew a second round, shown as its own row: the frog is now a real tree frog, but Codex still leads on anatomy.
+
+The second round asked all three for the real Mount Fuji from Lake Kawaguchi as one HTML file. Each fetched real elevation on its own (Codex from Japan's GSI 10 m tiles, Gemini and Claude from Terrarium tiles) and baked it into the page:
+
+<img src="docs/media/compare_fuji_grid.jpg" alt="Three single-file canvas paintings of Mount Fuji from Lake Kawaguchi at first light, one per model: Claude, Gemini Neon and OpenAI Codex Astra" width="840">
+
+Codex's is the most photographic, with the largest and most detailed mountain and the real Kawaguchiko Bridge; Gemini's is the most vivid; Claude's has the most worked foreground and mist, and relights at any hour, but its mountain is smaller and softer. The skill also has a headless harness that renders a piece, times it and checks that a second render is identical, and `bake_dem.py`, which puts a real mountain into a file. *Fuji at first light* was made with it, and so was a second real mountain, *The Matterhorn from the Riffelsee*:
+
+<img src="docs/media/cv_matterhorn.jpg" alt="The Matterhorn mirrored in the Riffelsee on a clear morning" width="840">
 
 ## Install
 

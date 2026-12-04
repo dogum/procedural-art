@@ -34,7 +34,7 @@ pre{white-space:pre-wrap;font-family:var(--mono);font-size:.78rem;line-height:1.
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><span><b>procedural-art</b> · one file, one landscape</span><nav aria-label="Site"><a href="../">Showcase</a><a href="../paint/">The easel</a><a href="https://github.com/dogum/procedural-art">GitHub</a></nav></div>
+  <div class="top"><span><b>procedural-art</b> · one file, one landscape</span><nav aria-label="Site"><a href="../">Showcase</a><a href="../compare/">Same brief</a><a href="../paint/">The easel</a><a href="https://github.com/dogum/procedural-art">GitHub</a></nav></div>
   <h1>One file, <span class="thin">one landscape</span></h1>
   <p class="lede">Each picture below is a single HTML file of Canvas and plain JavaScript. It holds no image and loads nothing; open it and your browser computes every pixel in a few seconds. Change <code>?seed=</code> in the address for another version of the same place (Crystal Tarn takes a whole number; the others take any text).</p>
 
@@ -44,9 +44,19 @@ pre{white-space:pre-wrap;font-family:var(--mono);font-size:.78rem;line-height:1.
         <figcaption>
           <h3>Fuji at first light</h3>
           <p class="by">Made by <b>Claude</b> · in this repository, with the <a href="https://github.com/dogum/procedural-art/tree/main/skills/procedural-canvas">procedural-canvas</a> skill</p>
-          <p>The mountain is the real one. The file carries elevation data for the ground this camera sees, from the north shore of Lake Kawaguchi 18 km from the summit, and the Sun stands where it was at 07:05 on 10 November 2026. The bank, the trees and the weather are invented, and the page says which is which.</p>
-          <p class="facts">default seed <code>kawaguchi-1107</code> · <code>?seed=anything</code> · about 5 s to paint · 239 KB, 134 KB of it elevation</p>
+          <p>The mountain is the real one. The file carries elevation data for the ground this camera sees, from the north shore of Lake Kawaguchi 18 km from the summit, and the Sun stands where it was at 07:05 on 10 November 2026. The bank, the trees and the weather are invented, and the page says which is which. Pick an hour under the picture, or add <code>?time=16:40</code> to the address, and the real mountain is relit from before dawn to dusk, with the Sun computed for that minute.</p>
+          <p class="facts">default seed <code>kawaguchi-1107</code> · <code>?seed=anything</code> · about 6 s to paint · 255 KB, 134 KB of it elevation · <code>?time=HH:MM</code> any hour</p>
           <p><a class="btn" href="fuji-at-first-light.html">Open it and watch it paint</a></p>
+        </figcaption>
+      </figure>
+      <figure class="piece" id="matterhorn-from-the-riffelsee">
+        <a class="frame" href="matterhorn-from-the-riffelsee.html"><img src="../media/cv_matterhorn.jpg" alt="The Matterhorn mirrored in the Riffelsee on a clear morning, grey-green stones in the water" width="1600" height="900" loading="lazy"></a>
+        <figcaption>
+          <h3>The Matterhorn from the Riffelsee</h3>
+          <p class="by">Made by <b>Claude</b> · in this repository, with the <a href="https://github.com/dogum/procedural-art/tree/main/skills/procedural-canvas">procedural-canvas</a> skill</p>
+          <p>The second real mountain, made the same way as Fuji to show the method is not tuned to one peak. The ground is elevation data baked into the file, with shadows from the ridge behind the camera worked out in the bake; the Sun stands where it was at 09:30 on 24 September 2026. The data smooths the summit, so it is restored to the surveyed 4478 m, and the page says so.</p>
+          <p class="facts">default seed <code>riffelsee-0924</code> · <code>?seed=anything</code> · about 7 s to paint · 260 KB, 180 KB of it elevation</p>
+          <p><a class="btn" href="matterhorn-from-the-riffelsee.html">Open it and watch it paint</a></p>
         </figcaption>
       </figure>
       <figure class="piece" id="crystal-tarn">
@@ -123,7 +133,7 @@ Technical requirements:
 The final result should resemble a magnificent 19th-century Romantic landscape painting, with cinematic lighting and extraordinary natural detail.
 
 Deliver one complete, self-contained HTML file (and/or artifact) containing all HTML, CSS, and JavaScript. It must run locally in a browser without internet access. Do not use image generation tools or external resources.</pre></details>
-    <p>Four of the six pieces were made by OpenAI Codex models and are kept here exactly as they were generated, with credit; only the file names changed. What both approaches teach is written up as the <a href="https://github.com/dogum/procedural-art/tree/main/skills/procedural-canvas">procedural-canvas</a> skill.</p>
+    <p>Four of the seven pieces were made by OpenAI Codex models and are kept here exactly as they were generated, with credit; only the file names changed. What both approaches teach is written up as the <a href="https://github.com/dogum/procedural-art/tree/main/skills/procedural-canvas">procedural-canvas</a> skill.</p>
   </section>
 </div>
 </body>
