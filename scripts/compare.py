@@ -129,13 +129,20 @@ def cmd_add(a):
         main = src
     else:
         dst = os.path.join(d, who)
-        if os.path.isdir(dst):
-            shutil.rmtree(dst)
-        if os.path.isdir(src):
-            shutil.copytree(src, dst)
+        rs, rd = os.path.realpath(src), os.path.realpath(dst)
+        inside = lambda p, q: p.startswith(q + os.sep)
+        if rs == rd:
+            pass                                             # already published here: re-index it in place
+        elif inside(rs, rd) or inside(rd, rs):
+            sys.exit(f"{a.path} overlaps {os.path.relpath(dst, ROOT)}; copy it somewhere else first")
         else:
-            os.makedirs(dst)
-            shutil.copy2(src, dst)
+            if os.path.isdir(dst):
+                shutil.rmtree(dst)
+            if os.path.isdir(src):
+                shutil.copytree(src, dst)
+            else:
+                os.makedirs(dst)
+                shutil.copy2(src, dst)
         for root, _, fs in os.walk(dst):
             for f in sorted(fs):
                 files.append(os.path.relpath(os.path.join(root, f), d))
