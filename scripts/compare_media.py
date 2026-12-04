@@ -14,7 +14,6 @@ import argparse
 import json
 import os
 import subprocess
-import tempfile
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -82,12 +81,15 @@ def cmd_grid(a):
 
 
 def panel(im, name, W, H):
-    c = fit(im, W, H - int(H * 0.09))
+    """The picture as large as fits, with the model's name just above it, centred in W x H."""
+    f = font(max(12, min(int(H * 0.04), int(W * 0.06))), True)
+    lh = int(f.size * 1.6)
+    s = min(W / im.width, (H - lh) / im.height)
+    pic = im.resize((max(1, round(im.width * s)), max(1, round(im.height * s))), Image.LANCZOS)
     out = Image.new('RGB', (W, H), PAPER)
-    out.paste(c, (0, int(H * 0.09)))
-    dr = ImageDraw.Draw(out)
-    f = font(int(H * 0.04), True)
-    dr.text((int(W * 0.05), int(H * 0.025)), name, fill=INK, font=f)
+    y0 = (H - lh - pic.height) // 2
+    out.paste(pic, ((W - pic.width) // 2, y0 + lh))
+    ImageDraw.Draw(out).text(((W - pic.width) // 2 + 4, y0 + lh * 0.15), name, fill=INK, font=f)
     return out
 
 
@@ -95,7 +97,6 @@ def cmd_video(a):
     R = rows(a.brief)
     W, H = (int(v) for v in a.size.split('x'))
     cols = max(len(r[2]) for r in R)
-    tmp = tempfile.mkdtemp()
     frames = []
     for j in range(cols):                                  # each subject, every model in turn
         for name, _, ims in R:
@@ -104,21 +105,32 @@ def cmd_video(a):
     n = len(R)                                             # then all models together, one subject at a time
     for j in range(cols):
         tile = Image.new('RGB', (W, H), PAPER)
-        rh = H // n
-        for i, (name, _, ims) in enumerate(R):
-            if j < len(ims):
+        portrait = all(ims[j].height >= ims[j].width for _, _, ims in R if j < len(ims))
+        for i, (name, _, ims) in enumerate(R):                # side by side for tall pictures, stacked for wide ones
+            if j >= len(ims):
+                continue
+            if portrait:
+                cw = W // n
+                tile.paste(panel(ims[j], name, cw, H), (i * cw, 0))
+            else:
+                rh = H // n
                 tile.paste(panel(ims[j], name, W, rh), (0, i * rh))
         frames.append(tile)
     fps, hold, fade = 30, a.seconds, 0.5
+    ff = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}',
+                           '-r', str(fps), '-i', '-', '-pix_fmt', 'yuv420p', '-crf', '20', '-movflags', '+faststart', a.out],
+                          stdin=subprocess.PIPE)
     k = 0
-    for i, fr in enumerate(frames):
+    for i, fr in enumerate(frames):                       # hold each panel, then cross-fade to the next
         nxt = frames[i + 1] if i + 1 < len(frames) else fr
+        raw = fr.tobytes()
         for t in range(int(hold * fps)):
-            fr.save(os.path.join(tmp, f'{k:05d}.png')); k += 1
+            ff.stdin.write(raw); k += 1
         for t in range(int(fade * fps)):
-            Image.blend(fr, nxt, (t + 1) / (fade * fps)).save(os.path.join(tmp, f'{k:05d}.png')); k += 1
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(fps), '-i', os.path.join(tmp, '%05d.png'),
-                    '-pix_fmt', 'yuv420p', '-crf', '20', '-movflags', '+faststart', a.out], check=True)
+            ff.stdin.write(Image.blend(fr, nxt, (t + 1) / (fade * fps)).tobytes()); k += 1
+    ff.stdin.close()
+    if ff.wait():
+        raise SystemExit('ffmpeg failed')
     print(f"wrote {a.out}  {W}x{H}  {k / fps:.0f} s")
 
 

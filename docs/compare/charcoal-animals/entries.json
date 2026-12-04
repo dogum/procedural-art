@@ -1,0 +1,70 @@
+[
+ {
+  "model": "Gemini",
+  "version": "Neon",
+  "via": "Antigravity (cloud devbox), C++",
+  "turns": 5,
+  "date": "2026-12-04",
+  "branch": "compare/gemini-neon/charcoal-animals",
+  "notes": "",
+  "files": [
+   "gemini-neon/NOTES.md",
+   "gemini-neon/charcoal-crow.png",
+   "gemini-neon/charcoal-dog.png",
+   "gemini-neon/charcoal-frog.png",
+   "gemini-neon/charcoal_engine.hpp",
+   "gemini-neon/main.cpp",
+   "gemini-neon/scene_crow.hpp",
+   "gemini-neon/scene_dog.hpp",
+   "gemini-neon/scene_frog.hpp"
+  ],
+  "main": "gemini-neon/charcoal-crow.png",
+  "bytes": 2032150,
+  "thumb": "gemini-neon.jpg"
+ },
+ {
+  "model": "OpenAI Codex",
+  "version": "Astra",
+  "via": "Codex cloud, Python",
+  "turns": 3,
+  "date": "2026-12-04",
+  "branch": "compare/codex-astra/charcoal-animals",
+  "notes": "",
+  "files": [
+   "openai-codex-astra/NOTES.md",
+   "openai-codex-astra/charcoal-crow.png",
+   "openai-codex-astra/charcoal-dog.png",
+   "openai-codex-astra/charcoal-frog.png",
+   "openai-codex-astra/charcoal.py",
+   "openai-codex-astra/crow.py",
+   "openai-codex-astra/dog.py",
+   "openai-codex-astra/frog.py",
+   "openai-codex-astra/render.py"
+  ],
+  "main": "openai-codex-astra/charcoal-crow.png",
+  "bytes": 2383040,
+  "thumb": "openai-codex-astra.jpg"
+ },
+ {
+  "model": "Claude",
+  "version": "",
+  "via": "Claude Code, this repository's fusain.py and stage.py",
+  "turns": 2,
+  "date": "2026-12-04",
+  "branch": "",
+  "notes": "drawn after seeing the post that inspired the brief; the others got only the brief",
+  "files": [
+   "claude/NOTES.md",
+   "claude/charcoal-crow.png",
+   "claude/charcoal-dog.png",
+   "claude/charcoal-frog.png",
+   "claude/fusain.py",
+   "claude/sketch_crow.py",
+   "claude/sketch_dog.py",
+   "claude/sketch_frog.py"
+  ],
+  "main": "claude/charcoal-crow.png",
+  "bytes": 2418616,
+  "thumb": "claude.jpg"
+ }
+]

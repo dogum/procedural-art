@@ -37,6 +37,6 @@ The grid puts one model per row; the video shows each subject with every model's
 
 - Every model gets the same text, including the rules: no generative image model, no downloaded images, as many rounds of looking at its own output as it likes.
 - Record what you know: model and version, the tool it ran in, the date, how many rounds. The page shows them.
-- Answers are kept as delivered. If one needs a fix to run at all, say so in `--notes`.
+- Answers are kept as delivered. The raw answers stay on their branches; `compare/answers/` is gitignored and the published copies (output, source and notes) live in `docs/compare/BRIEF/`. If one needs a fix to run at all, say so in `--notes`.
 - Pieces made in this repository with its skills say so: they had tools the others did not.
 - Say when a model saw something the others did not. The charcoal studies made here were drawn after seeing the post that inspired the brief; the other models got only the written brief.

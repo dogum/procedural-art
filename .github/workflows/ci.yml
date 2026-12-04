@@ -98,6 +98,11 @@ jobs:
           python "$SK/studies/the_letter.py" --height 300 --out out/the_letter.png
           python "$SK/studies/pomegranates_from_the_scene.py" --height 300 --out out/pomegranates_painted.png
           python "$SK/studies/the_white_cup.py" --height 300 --out out/the_white_cup.png
+      - name: Charcoal (three studies on the third medium)
+        working-directory: ${{ runner.temp }}
+        run: |
+          SK="$GITHUB_WORKSPACE/skills/procedural-painting"
+          for a in dog frog crow; do python "$SK/studies/sketch_$a.py" --height 300 --out out/sketch_$a.png; done
       - name: Watercolour (two studies on the second medium)
         working-directory: ${{ runner.temp }}
         run: |
