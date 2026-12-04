@@ -24,6 +24,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BRIEFS = os.path.join(ROOT, 'compare', 'briefs')
@@ -153,7 +154,8 @@ def cmd_add(a):
         main = os.path.join(d, cands[0])
     e = dict(model=a.model, version=a.version, via=a.via, turns=a.turns, date=a.date or str(datetime.date.today()),
              branch=a.branch, notes=a.notes, files=files, main=os.path.relpath(main, d), bytes=os.path.getsize(main))
-    png = os.path.join(d, who + '.png')
+    fd, png = tempfile.mkstemp(suffix='.png', dir=d)     # a scratch preview, never an answer's own file
+    os.close(fd); os.remove(png)
     if h['kind'] == 'canvas':
         e.update(render_canvas(main, png))
         if not os.path.exists(png):
