@@ -32,6 +32,12 @@
 
   SEED    ?seed=anything (default kawaguchi-1107). The seed moves the weather and the foreground; the ground,
           the camera and the Sun never change.
+  HOUR    ?time=HH:MM (Japan time on 10 Nov 2026, default 07:05), or the row of hours under the picture. The Sun is
+          computed in the page for that hour (NOAA's formulas, as in bake_dem.py; at 07:05 they agree with the baked
+          azimuth and altitude to 0.005 degrees) and everything it lights follows: shading and cast shadows on the
+          mountain, the colours of the sky, cloud, air and water, how thick the mist is, which side of every stone and
+          bough is lit, the exposure, alpenglow on the snow while the summit still sees a Sun the lake does not, and
+          stars after dusk. At 07:05 the picture is exactly the baked one. The hour never comes from the clock.
   DONE    document.documentElement.dataset.ready = 'true' when the last stage has been drawn.
 -->
 <style>
@@ -41,13 +47,26 @@
   #line { padding: 8px 12px 0; color: #8c9098; min-height: 1.5em; }
   #cap { padding: 2px 12px 14px; color: #777b83; }
   #cap b { color: #b9bcc2; font-weight: 500; }
+  #hours { padding: 0 12px 16px; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+  #hours .lab { color: #777b83; }
+  #hours button { font: inherit; color: #b9bcc2; background: #1d2026; border: 1px solid #30343b; border-radius: 3px; padding: 3px 9px; cursor: pointer; }
+  #hours button:hover, #hours button:focus-visible { border-color: #8c9098; outline: none; }
+  #hours button[aria-current="true"] { background: #2c3038; color: #e3e5e8; border-color: #5b6069; }
+  #hours input { width: 200px; accent-color: #b98a5a; }
+  #hours output { color: #b9bcc2; min-width: 3.5em; }
 </style>
 </head>
 <body>
 <main>
 <canvas id="painting" width="1920" height="1080" aria-label="Mount Fuji across Lake Kawaguchi at first light, drawn from elevation data"></canvas>
 <div id="line">starting</div>
-<div id="cap"><b>Real:</b> the terrain (elevation data), the viewpoint (35.5222 N 138.7650 E, north shore of Lake Kawaguchi, looking 190.7°), the Sun (10 Nov 2026, 07:05 JST: azimuth 118.1°, altitude 8.5°). <b>Invented:</b> the foreground, the trees, the weather and the ground cover.</div>
+<div id="cap"><b>Real:</b> the terrain (elevation data), the viewpoint (35.5222 N 138.7650 E, north shore of Lake Kawaguchi, looking 190.7°), the Sun (<span id="sunline">10 Nov 2026, 07:05 JST: azimuth 118.1°, altitude 8.5°</span>). <b>Invented:</b> the foreground, the trees, the weather and the ground cover.</div>
+<div id="hours" role="group" aria-label="Paint another hour">
+  <span class="lab">Hour</span>
+  <button type="button" data-t="05:40">before dawn</button><button type="button" data-t="06:20">sunrise</button><button type="button" data-t="07:05">first light</button><button type="button" data-t="10:00">morning</button><button type="button" data-t="12:00">noon</button><button type="button" data-t="14:30">afternoon</button><button type="button" data-t="16:00">golden hour</button><button type="button" data-t="16:40">sunset</button><button type="button" data-t="17:10">dusk</button>
+  <label class="lab" for="hour">or</label><input id="hour" type="range" min="330" max="1050" step="5" value="425" aria-label="Hour of 10 November 2026, Japan time">
+  <output id="hourOut" for="hour">07:05</output><button type="button" id="paintHour">paint it</button>
+</div>
 </main>
 <script>
 'use strict';
@@ -57,7 +76,8 @@ const DEM = {"name":"Mount Fuji from the north shore of Lake Kawaguchi","lat":35
 
 const W = 1920, H = 1080, F = 2300, HY = 556;          // focal length and horizon row, pixels
 const EYE = DEM.eye, RAD = Math.PI / 180;
-const canvas = document.getElementById('painting'), ctx = canvas.getContext('2d');
+const canvas = document.getElementById('painting');
+let ctx = canvas.getContext('2d');                                   // let: at another hour the foreground is drawn twice (see lightForeground)
 const lineEl = document.getElementById('line');
 
 // ---------------------------------------------------------------- seed, named streams, noise
@@ -153,10 +173,95 @@ const groundAt = (x, z) => z < DEM.z0 ? 0 : grid(HG, x, z);
 let TOPX = 0, TOPZ = 1;                                              // the summit: gullies and snow streaks run away from it
 const seaLevel = (h, x, z) => h + DEM.datum + 0.87 * (x * x + z * z) / 12742000;      // height above sea level again
 
-// the Sun, in the camera's frame (x right, y up, z forward)
-const relAz = (DEM.sunAz - DEM.heading) * RAD, SALT = DEM.sunAlt * RAD;
+// ---------------------------------------------------------------- the hour
+// ?time=HH:MM (Japan time, on the baked date) picks the hour; without it the picture is the baked morning, 07:05.
+// The Sun is computed here for any hour (NOAA's formulas, as bake_dem.py uses), never from the clock.
+const TIME = (() => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(new URLSearchParams(location.search).get('time') || '');
+  if (!m || +m[1] > 23 || +m[2] > 59) return DEM.time;
+  return String(+m[1]).padStart(2, '0') + ':' + m[2];
+})();
+const BAKED = TIME === DEM.time;                                     // the baked hour: every number below is the original
+const hoursOf = (t) => { const [h, m] = t.split(':').map(Number); return h + m / 60; };
+function sunPosition(lat, lon, date, time, tz) {                     // azimuth (from north, clockwise) and altitude, degrees
+  const [Y, M, D] = date.split('-').map(Number), [hh, mm] = time.split(':').map(Number);
+  const y = M <= 2 ? Y - 1 : Y, era = Math.floor(y / 400), yoe = y - era * 400, mp = (M + 9) % 12;
+  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + Math.floor((153 * mp + 2) / 5) + D - 1;
+  const utcMin = hh * 60 + mm - tz * 60;                             // minutes after the date's midnight, UTC
+  const jd = era * 146097 + doe - 719468 + 2440587.5 + utcMin / 1440;
+  const t = (jd - 2451545.0) / 36525.0;
+  const l0 = ((280.46646 + t * (36000.76983 + 0.0003032 * t)) % 360 + 360) % 360;
+  const m = (357.52911 + t * (35999.05029 - 0.0001537 * t)) * RAD;
+  const e = 0.016708634 - t * (0.000042037 + 0.0000001267 * t);
+  const c = Math.sin(m) * (1.914602 - t * (0.004817 + 0.000014 * t)) + Math.sin(2 * m) * (0.019993 - 0.000101 * t) + Math.sin(3 * m) * 0.000289;
+  const lam = (l0 + c - 0.00569 - 0.00478 * Math.sin((125.04 - 1934.136 * t) * RAD)) * RAD;
+  const eps0 = 23 + (26 + (21.448 - t * (46.815 + t * (0.00059 - t * 0.001813))) / 60) / 60;
+  const eps = (eps0 + 0.00256 * Math.cos((125.04 - 1934.136 * t) * RAD)) * RAD;
+  const dec = Math.asin(Math.sin(eps) * Math.sin(lam)), yy = Math.tan(eps / 2) ** 2, l0r = l0 * RAD;
+  const eot = 4 / RAD * (yy * Math.sin(2 * l0r) - 2 * e * Math.sin(m) + 4 * e * yy * Math.sin(m) * Math.cos(2 * l0r) - 0.5 * yy * yy * Math.sin(4 * l0r) - 1.25 * e * e * Math.sin(2 * m));
+  const minutes = ((utcMin % 1440) + 1440) % 1440 + eot + 4 * lon, ha = (minutes / 4 - 180) * RAD, la = lat * RAD;
+  let alt = Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(ha)) / RAD;
+  const az = Math.atan2(-Math.sin(ha), Math.tan(dec) * Math.cos(la) - Math.sin(la) * Math.cos(ha)) / RAD;
+  if (alt > -1) alt += 1.02 / Math.tan((alt + 10.3 / (alt + 5.11)) * RAD) / 60;   // refraction
+  return [(az % 360 + 360) % 360, alt];
+}
+const [SUNAZ, ALT] = BAKED ? [DEM.sunAz, DEM.sunAlt] : sunPosition(DEM.lat, DEM.lon, DEM.date, TIME, DEM.tz);
+window.__sun = { time: TIME, az: SUNAZ, alt: ALT, computed: sunPosition(DEM.lat, DEM.lon, DEM.date, TIME, DEM.tz) };
+
+// the Sun, in the camera's frame (x right, y up, z forward). Below the horizon its direction is held just above it:
+// that is where the glow of twilight sits, and the summit, 3 km up, still sees it for a while (see sunAt)
+const relAz = (SUNAZ - DEM.heading) * RAD, SALT = (BAKED ? ALT : Math.max(ALT, 0.5)) * RAD;
 const SUN = [Math.sin(relAz) * Math.cos(SALT), Math.sin(SALT), Math.cos(relAz) * Math.cos(SALT)];
-const SUNCOL = [2.5, 1.5, 0.84], SKYAMB = [0.20, 0.285, 0.44];      // linear light: a low warm Sun, a blue sky above
+const SIDE = SUN[0] < 0 ? 1 : -1;                                    // 1: the Sun is on the left of the picture
+// The light at this hour, keyed by the Sun's altitude in degrees. The 8.55 degree row is the baked morning: at the baked
+// hour these are the original numbers exactly; every other hour is a blend of the rows around it.
+function keyed(keys, a) {
+  if (a <= keys[0][0]) return keys[0][1].slice();
+  for (let i = 0; i < keys.length - 1; i++) if (a < keys[i + 1][0]) {
+    const t = (a - keys[i][0]) / (keys[i + 1][0] - keys[i][0]), A = keys[i][1], B = keys[i + 1][1];
+    return A.map((v, k) => v + (B[k] - v) * t);
+  }
+  return keys[keys.length - 1][1].slice();
+}
+const K_SUN = [[-1, [0, 0, 0]], [0, [0.75, 0.15, 0.035]], [2, [1.75, 0.58, 0.18]], [4.5, [2.2, 1.05, 0.48]], [8.55, [2.5, 1.5, 0.84]], [18, [2.9, 2.25, 1.55]], [30, [3.0, 2.6, 2.05]]];
+const K_AMB = [[-8, [0.010, 0.014, 0.035]], [-5, [0.030, 0.036, 0.075]], [-2, [0.075, 0.085, 0.15]], [1, [0.13, 0.16, 0.27]], [8.55, [0.20, 0.285, 0.44]], [20, [0.24, 0.33, 0.50]], [35, [0.26, 0.35, 0.52]]];
+//             horizon              zenith                 thick air low down      ... toward the Sun     glow round the Sun
+const K_SKY = [[-8, [0.035, 0.035, 0.06, 0.004, 0.007, 0.022, 0.03, 0.012, 0.006, 0.10, 0.03, 0.01, 0.01, 0.004, 0.002]],
+  [-5, [0.10, 0.085, 0.12, 0.012, 0.022, 0.065, 0.10, 0.035, 0.012, 0.40, 0.13, 0.03, 0.06, 0.02, 0.006]],
+  [-2, [0.26, 0.22, 0.28, 0.035, 0.07, 0.19, 0.20, 0.07, 0.015, 0.85, 0.30, 0.06, 0.22, 0.08, 0.02]],
+  [1, [0.42, 0.43, 0.55, 0.06, 0.14, 0.38, 0.20, 0.08, 0.01, 0.85, 0.36, 0.07, 0.34, 0.15, 0.04]],
+  [8.55, [0.55, 0.63, 0.76, 0.075, 0.19, 0.50, 0.14, 0.06, 0.0, 0.62, 0.28, 0.05, 0.34, 0.17, 0.04]],
+  [20, [0.58, 0.68, 0.84, 0.085, 0.23, 0.58, 0.05, 0.045, 0.03, 0.20, 0.17, 0.11, 0.26, 0.22, 0.15]],
+  [35, [0.60, 0.71, 0.87, 0.08, 0.22, 0.58, 0.02, 0.02, 0.02, 0.10, 0.10, 0.09, 0.20, 0.19, 0.17]]];
+//             cirrus dark / lit, then the low bars dark / lit
+const K_CLOUD = [[-8, [0.02, 0.02, 0.035, 0.05, 0.03, 0.035, 0.015, 0.015, 0.03, 0.04, 0.025, 0.03]],
+  [-5, [0.05, 0.045, 0.07, 0.28, 0.10, 0.08, 0.04, 0.035, 0.06, 0.32, 0.10, 0.07]],
+  [-2, [0.16, 0.13, 0.18, 0.95, 0.40, 0.28, 0.13, 0.10, 0.15, 1.10, 0.42, 0.26]],
+  [1, [0.32, 0.30, 0.38, 1.35, 0.70, 0.45, 0.26, 0.23, 0.32, 1.5, 0.70, 0.42]],
+  [8.55, [0.50, 0.50, 0.60, 1.28, 0.86, 0.70, 0.42, 0.40, 0.50, 1.45, 0.82, 0.62]],
+  [20, [0.58, 0.60, 0.68, 1.15, 1.05, 0.98, 0.52, 0.53, 0.60, 1.2, 1.08, 0.98]],
+  [35, [0.62, 0.65, 0.72, 1.10, 1.08, 1.05, 0.56, 0.58, 0.64, 1.12, 1.10, 1.06]]];
+//             the air away from / toward the Sun, then the mist away from / toward it
+const K_AIR = [[-8, [0.02, 0.025, 0.045, 0.03, 0.025, 0.035, 0.025, 0.03, 0.05, 0.04, 0.032, 0.04]],
+  [-5, [0.06, 0.065, 0.10, 0.12, 0.07, 0.07, 0.08, 0.08, 0.11, 0.16, 0.10, 0.09]],
+  [-2, [0.17, 0.19, 0.27, 0.40, 0.24, 0.20, 0.24, 0.25, 0.31, 0.55, 0.34, 0.27]],
+  [1, [0.28, 0.34, 0.48, 0.62, 0.42, 0.38, 0.42, 0.46, 0.56, 0.85, 0.58, 0.48]],
+  [8.55, [0.34, 0.45, 0.66, 0.66, 0.54, 0.56, 0.52, 0.60, 0.74, 0.94, 0.74, 0.66]],
+  [20, [0.42, 0.52, 0.70, 0.56, 0.58, 0.66, 0.62, 0.68, 0.78, 0.76, 0.74, 0.76]],
+  [35, [0.46, 0.56, 0.74, 0.54, 0.60, 0.72, 0.68, 0.73, 0.82, 0.74, 0.76, 0.82]]];
+const K_EXPO = [[-8, [1.55]], [-5, [1.4]], [-2, [1.2]], [1, [1.08]], [8.55, [1]], [20, [0.92]], [35, [0.88]]];
+const K_RIM = [[-1, [0]], [1, [0.6]], [8.55, [1]], [20, [0.55]], [35, [0.35]]];
+// the mist on the lake is thickest in the cold before sunrise and burns off by mid-morning; a little gathers at dusk
+const K_MIST = [[5.0, [1.15]], [hoursOf(DEM.time), [1]], [8.5, [0.55]], [10, [0.2]], [12, [0.1]], [15, [0.12]], [16.5, [0.22]], [17.5, [0.4]]];
+
+const SUNCOL = BAKED ? [2.5, 1.5, 0.84] : keyed(K_SUN, ALT);         // linear light: a low warm Sun ...
+const SKYAMB = BAKED ? [0.20, 0.285, 0.44] : keyed(K_AMB, ALT);      // ... and a blue sky above
+const SKY = BAKED ? K_SKY[4][1] : keyed(K_SKY, ALT), CLOUD = BAKED ? K_CLOUD[4][1] : keyed(K_CLOUD, ALT), AIR = BAKED ? K_AIR[4][1] : keyed(K_AIR, ALT);
+const EXPO = BAKED ? 1 : keyed(K_EXPO, ALT)[0], RIMK = BAKED ? 1 : keyed(K_RIM, ALT)[0], MISTK = BAKED ? 1 : keyed(K_MIST, hoursOf(TIME))[0];
+const SKYC = [0, 1, 2].map((c) => BAKED ? 1 : SKY[c] / K_SKY[4][1][c]);    // the horizon sky, against the baked morning's
+const RIMC = [0, 1, 2].map((c) => BAKED ? 1 : SUNCOL[c] / K_SUN[3][1][c]);   // the Sun's colour against the baked morning's
+const sunAt = (alt) => keyed(K_SUN, alt);                            // the Sun's colour as a point at this altitude sees it
+const dipOf = (dh) => dh > 0 ? Math.sqrt(2 * dh / 6371000) / RAD : 0; // how far below the horizon a point dh metres up can see
 
 const GX = new Float32Array(NU * NV), GZ = new Float32Array(NU * NV), SH = new Float32Array(NU * NV);
 function groundSlopesAndShadows() {
@@ -198,8 +303,8 @@ const nBank = makeNoise(rng('bank'));
 
 // the air: what a distant thing is hazed toward, by direction
 function airColour(u, out) {
-  const w = sstep(0.55, -0.6, u);                                    // warmer toward the Sun (left)
-  out[0] = mix(0.34, 0.66, w); out[1] = mix(0.45, 0.54, w); out[2] = mix(0.66, 0.56, w);
+  const w = sstep(0.55, -0.6, SIDE * u);                             // warmer toward the Sun (left in the morning)
+  out[0] = mix(AIR[0], AIR[3], w); out[1] = mix(AIR[1], AIR[4], w); out[2] = mix(AIR[2], AIR[5], w);
 }
 const tmpA = [0, 0, 0], tmpB = [0, 0, 0];
 
@@ -207,14 +312,15 @@ function skyColour(x, y, out) {
   const dx = (x - W / 2) / F, dy = (HY - y) / F, inv = 1 / Math.sqrt(dx * dx + dy * dy + 1);
   const el = Math.asin(clamp(dy * inv, -1, 1)), cg = (dx * SUN[0] + dy * SUN[1] + SUN[2]) * inv;
   const t = Math.pow(clamp(el / 0.40, 0, 1), 0.7);
-  let r = mix(0.55, 0.075, t), g = mix(0.63, 0.19, t), b = mix(0.76, 0.50, t);
+  let r = mix(SKY[0], SKY[3], t), g = mix(SKY[1], SKY[4], t), b = mix(SKY[2], SKY[5], t);
   const low = Math.exp(-Math.max(el, 0) * 9);                        // the band of thick air on the horizon
   const toSun = Math.pow(clamp(cg, 0, 1), 2.2);
-  r += low * (0.14 + 0.62 * toSun); g += low * (0.06 + 0.28 * toSun); b += low * (0.0 + 0.05 * toSun);
-  r += 0.34 * toSun * (1 - low); g += 0.17 * toSun * (1 - low); b += 0.04 * toSun * (1 - low);
+  r += low * (SKY[6] + SKY[9] * toSun); g += low * (SKY[7] + SKY[10] * toSun); b += low * (SKY[8] + SKY[11] * toSun);
+  r += SKY[12] * toSun * (1 - low); g += SKY[13] * toSun * (1 - low); b += SKY[14] * toSun * (1 - low);
   out[0] = r; out[1] = g; out[2] = b;
 }
 
+const CLEAR = !BAKED && ALT < -3.5 ? new Float32Array(W * (HY + 12)) : null;   // where the sky is free of cloud, for the stars
 function paintSky() {
   const c = [0, 0, 0];
   for (let y = 0; y < HY + 12; y++) for (let x = 0; x < W; x++) {
@@ -229,15 +335,29 @@ function paintSky() {
       const ba = fbm(nCloud2, px * 0.045 + 40, pz * 0.42 + 7, 4);
       const bar = sstep(0.57, 0.70, ba) * sstep(0.02, 0.05, dy) * sstep(0.30, 0.13, dy) * 0.85;
       if (dens > 0.003 || bar > 0.003) {
-        const lit = clamp(0.55 + (ci - fbm(nCloud, (px - 0.55) * 0.085 + wob * 0.9 + 11, pz * 0.30 + wob * 0.5, 3)) * 5, 0, 1);
-        const warm = sstep(1.1, -0.5, (x - W / 2) / F) * 0.75 + 0.25;
-        const cr = mix(0.50, 1.28, lit * warm), cgc = mix(0.50, 0.86, lit * warm), cb = mix(0.60, 0.70, lit * warm);
+        const lit = clamp(0.55 + (ci - fbm(nCloud, (px - 0.55 * SIDE) * 0.085 + wob * 0.9 + 11, pz * 0.30 + wob * 0.5, 3)) * 5, 0, 1);
+        const warm = sstep(1.1, -0.5, SIDE * (x - W / 2) / F) * 0.75 + 0.25;
+        const cr = mix(CLOUD[0], CLOUD[3], lit * warm), cgc = mix(CLOUD[1], CLOUD[4], lit * warm), cb = mix(CLOUD[2], CLOUD[5], lit * warm);
         c[0] = mix(c[0], cr, dens); c[1] = mix(c[1], cgc, dens); c[2] = mix(c[2], cb, dens);
-        const litb = clamp(0.5 + (ba - fbm(nCloud2, (px - 0.8) * 0.045 + 40, pz * 0.42 + 7, 3)) * 7, 0, 1);
-        c[0] = mix(c[0], mix(0.42, 1.45, litb * warm), bar); c[1] = mix(c[1], mix(0.40, 0.82, litb * warm), bar); c[2] = mix(c[2], mix(0.50, 0.62, litb * warm), bar);
-      }
+        const litb = clamp(0.5 + (ba - fbm(nCloud2, (px - 0.8 * SIDE) * 0.045 + 40, pz * 0.42 + 7, 3)) * 7, 0, 1);
+        c[0] = mix(c[0], mix(CLOUD[6], CLOUD[9], litb * warm), bar); c[1] = mix(c[1], mix(CLOUD[7], CLOUD[10], litb * warm), bar); c[2] = mix(c[2], mix(CLOUD[8], CLOUD[11], litb * warm), bar);
+        if (CLEAR) CLEAR[y * W + x] = 1 - Math.max(dens, bar);
+      } else if (CLEAR) CLEAR[y * W + x] = 1;
     }
     const o = (y * W + x) * 3; LB[o] = c[0]; LB[o + 1] = c[1]; LB[o + 2] = c[2];
+  }
+  if (CLEAR) {
+    // after the end of civil twilight the first stars, where the cloud lets them through
+    const r = rng('stars'), fade = sstep(-3.5, -9, ALT), n = Math.round(420 * fade);
+    for (let i = 0; i < n; i++) {
+      const x = r() * W, y = r() * (HY - 30), m = Math.pow(r(), 3.2), sz = 0.6 + 0.9 * m, tint = r();
+      const b = (0.04 + 0.55 * m) * fade * sstep(HY - 30, HY - 260, y);
+      for (let yy = Math.floor(y - 1); yy <= Math.ceil(y + 1); yy++) for (let xx = Math.floor(x - 1); xx <= Math.ceil(x + 1); xx++) {
+        if (xx < 0 || xx >= W || yy < 0) continue;
+        const d2 = ((xx + 0.5 - x) ** 2 + (yy + 0.5 - y) ** 2) / (sz * sz), a = Math.exp(-d2 * 2.2) * b * CLEAR[yy * W + xx];
+        const o = (yy * W + xx) * 3; LB[o] += a * (tint < 0.3 ? 1.1 : 0.9); LB[o + 1] += a; LB[o + 2] += a * (tint < 0.3 ? 0.8 : 1.15);
+      }
+    }
   }
 }
 
@@ -293,11 +413,11 @@ function scanLand() {
 function mistAt(x, z, h) {                                           // how much of the low mist lies between the eye and a point
   const hm = 11, hh = Math.max(h, 0.5), avg = hm / hh * (1 - Math.exp(-hh / hm));
   const wisp = 0.35 + 1.5 * fbm(nMist, x / 900 + 3, z / 2600, 3);
-  return 1 - Math.exp(-z * 2.3e-4 * avg * wisp);
+  return 1 - Math.exp(-z * 2.3e-4 * avg * wisp * MISTK);
 }
 function mistColour(u, out) {
-  const w = sstep(0.6, -0.55, u);
-  out[0] = mix(0.52, 0.94, w); out[1] = mix(0.60, 0.74, w); out[2] = mix(0.74, 0.66, w);
+  const w = sstep(0.6, -0.55, SIDE * u);
+  out[0] = mix(AIR[6], AIR[9], w); out[1] = mix(AIR[7], AIR[10], w); out[2] = mix(AIR[8], AIR[11], w);
 }
 
 function shadeLand() {
@@ -375,7 +495,9 @@ function shadeLand() {
       if (snow > 0.004) { r = mix(r, 0.86, snow); g = mix(g, 0.88, snow); b = mix(b, 0.92, snow); }
       const nd = clamp(ndl, 0, 1.3) * lit;
       const up = (0.55 + 0.45 * inv) * (1 - 0.45 * gAmp * sstep(0.5, 0.05, gully));
-      col[0] = r * (SUNCOL[0] * nd + SKYAMB[0] * up); col[1] = g * (SUNCOL[1] * nd + SKYAMB[1] * up); col[2] = b * (SUNCOL[2] * nd + SKYAMB[2] * up);
+      // near sunrise and sunset a high slope sees the Sun later (or longer) than the lake: the snow keeps its glow
+      const SC = !BAKED && ALT < 3 ? sunAt(ALT + dipOf(e - DEM.datum)) : SUNCOL;
+      col[0] = r * (SC[0] * nd + SKYAMB[0] * up); col[1] = g * (SC[1] * nd + SKYAMB[1] * up); col[2] = b * (SC[2] * nd + SKYAMB[2] * up);
       // ---- the air in between
       const T = Math.exp(-Math.sqrt(x * x + z * z) / VIS);
       airColour(u, tmpA);
@@ -494,7 +616,7 @@ function farShore() {
         }
         if (cov <= 0) continue;
         const c = isRoof ? roof : wall, eave = !isRoof && up > wh - Math.max(1, 0.7 * ppm) ? 0.45 : 1;
-        const sunny = isRoof ? 0.18 : (px < -hw * 0.6 ? 0.42 : 0.03);
+        const sunny = isRoof ? 0.18 : (SIDE * px < -hw * 0.6 ? 0.42 : 0.03);
         for (let k = 0; k < 3; k++) col[k] = c[k] * (SUNCOL[k] * sunny * lit + SKYAMB[k] * (isRoof ? 1.1 : 0.85)) * eave;
         haze(col, s.x, s.z, s.h + 9 + up / ppm, u, out);              // houses stand back from the water, on a rise above the thickest mist
         put(x, y, out[0], out[1], out[2], cov, s.z);
@@ -615,6 +737,7 @@ function layBank() {
   }
 }
 
+const WATK = BAKED ? 1 : (SKYAMB[0] + SKYAMB[1] + SKYAMB[2] + 0.12 * (SUNCOL[0] + SUNCOL[1] + SUNCOL[2])) / (0.925 + 0.12 * 4.84);   // light reaching the bed
 function paintWater() {
   const mc = [0, 0, 0];
   for (let x = 0; x < W; x++) {
@@ -670,10 +793,10 @@ function paintWater() {
           br = mix(br, 0.25 * k, pf); bg = mix(bg, 0.21 * k, pf); bb = mix(bb, 0.16 * k, pf);
         }
         const tr = Math.exp(-path * 0.62), tg = Math.exp(-path * 0.13), tb = Math.exp(-path * 0.10);
-        const lightDown = 0.85;
-        wr += (1 - fr) * (br * tr * lightDown + 0.010 * (1 - tr));
-        wg += (1 - fr) * (bg * tg * lightDown + 0.050 * (1 - tg));
-        wb += (1 - fr) * (bb * tb * lightDown + 0.055 * (1 - tb));
+        const lightDown = 0.85 * WATK;
+        wr += (1 - fr) * (br * tr * lightDown + 0.010 * WATK * (1 - tr));
+        wg += (1 - fr) * (bg * tg * lightDown + 0.050 * WATK * (1 - tg));
+        wb += (1 - fr) * (bb * tb * lightDown + 0.055 * WATK * (1 - tb));
       }
       const m = mistAt(wx, z, 0.5) * 0.9;
       mistColour(u, mc);
@@ -731,11 +854,11 @@ function paintBank() {
       let cr = r * (SUNCOL[0] * nd * 1.5 + SKYAMB[0] * 1.15) * li, cg = g * (SUNCOL[1] * nd * 1.5 + SKYAMB[1] * 1.15) * li, cb = b * (SUNCOL[2] * nd * 1.5 + SKYAMB[2] * 1.15) * li;
       cr *= 1 - 0.55 * wet; cg *= 1 - 0.52 * wet; cb *= 1 - 0.46 * wet;
       const sheen = wet * (0.05 + 0.16 * sstep(0.6, 0.97, ny) * det) * (1 - sand * 0.5);  // wet stones shine with the sky
-      cr += sheen * 0.50; cg += sheen * 0.58; cb += sheen * 0.72;
+      cr += sheen * 0.50 * SKYC[0]; cg += sheen * 0.58 * SKYC[1]; cb += sheen * 0.72 * SKYC[2];
       // foam: a thin, broken pale line at the very edge, and a fainter one where the last wave reached
       const edgeD = (y + 0.5 - yb);
       const foam = sstep(2.2, 0.4, edgeD) * sstep(0.35, 0.6, nE(wx / 0.18, 3.3)) * 0.55 + sstep(0.025, 0.0, Math.abs(up - reach)) * sstep(0.5, 0.75, nE(wx / 0.25 + 9, 7.7)) * 0.25 * (1 - turf);
-      cr = mix(cr, 0.62, foam); cg = mix(cg, 0.64, foam); cb = mix(cb, 0.66, foam);
+      cr = mix(cr, 0.62 * SKYC[0], foam); cg = mix(cg, 0.64 * SKYC[1], foam); cb = mix(cb, 0.66 * SKYC[2], foam);
       const o = (y * W + x) * 3, a = y === Math.floor(yb) ? clamp(y + 1 - yb, 0, 1) : 1;
       LB[o] = mix(LB[o], cr, a); LB[o + 1] = mix(LB[o + 1], cg, a); LB[o + 2] = mix(LB[o + 2], cb, a);
     }
@@ -746,7 +869,7 @@ function paintBank() {
       for (let y = Math.floor(yw - 1); y <= Math.ceil(yw + 1); y++) {
         if (y < 0 || y >= H) continue;
         const d = y + 0.5 - yw, o = (y * W + x) * 3;
-        if (d < 0) { const a = strength * (1 - Math.abs(d)); LB[o] = mix(LB[o], 0.48, a); LB[o + 1] = mix(LB[o + 1], 0.53, a); LB[o + 2] = mix(LB[o + 2], 0.62, a); }
+        if (d < 0) { const a = strength * (1 - Math.abs(d)); LB[o] = mix(LB[o], 0.48 * SKYC[0], a); LB[o + 1] = mix(LB[o + 1], 0.53 * SKYC[1], a); LB[o + 2] = mix(LB[o + 2], 0.62 * SKYC[2], a); }
         else { const a = strength * 0.6 * (1 - Math.abs(d)); LB[o] *= 1 - a; LB[o + 1] *= 1 - a; LB[o + 2] *= 1 - a * 0.8; }
       }
     }
@@ -810,7 +933,7 @@ function paintPebbles() {
       // a glint of sky on the crown of a wet pebble, a dull sheen on a dry one
       const crown = Math.pow(clamp(ny * 0.85 - nx * 0.25 * sdir, 0, 1), 8);
       const gl = crown * (0.04 + 0.40 * p.wet);
-      cr += gl * 0.52; cg += gl * 0.60; cb += gl * 0.74;
+      cr += gl * 0.52 * SKYC[0]; cg += gl * 0.60 * SKYC[1]; cb += gl * 0.74 * SKYC[2];
       const o = (y * W + x) * 3;
       LB[o] = mix(LB[o], cr, cov); LB[o + 1] = mix(LB[o + 1], cg, cov); LB[o + 2] = mix(LB[o + 2], cb, cov);
     }
@@ -885,7 +1008,7 @@ function paintStones() {
       const inv = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz); nx *= inv; ny *= inv; nz *= inv;
       if (under) ny = -Math.abs(ny) * 0.6 - 0.2;                     // in the mirror we see the stone from below
       const ndl = Math.max(0, nx * SUN[0] + ny * SUN[1] - nz * SUN[2]);
-      const skyUp = 0.42 + 0.58 * clamp(ny, 0, 1), lake = 0.16 * clamp(-ny, 0, 1) + 0.08 * nz;
+      const skyUp = 0.42 + 0.58 * clamp(ny, 0, 1), lake = (0.16 * clamp(-ny, 0, 1) + 0.08 * nz) * WATK;   // light thrown up by the lake
       // cracks along some facet edges, pits of the vesicular rock
       // a few cracks of their own, wandering and sparse, never less than a pixel and a half wide
       const cw = Math.max(0.012, 2.0 / Math.max(hw, 1));
@@ -914,10 +1037,10 @@ function paintStones() {
       out[2] = ab * (SUNCOL[2] * ndl * 1.7 + (SKYAMB[2] * skyUp + lake * 0.8) * 1.35) * ao;
       // wet rock shines with the sky where it faces up
       const sheen = (0.06 + 0.22 * wet) * Math.pow(clamp(ny * 0.8 + nz * 0.3, 0, 1), 3) * (1 - pit);
-      out[0] += sheen * 0.42; out[1] += sheen * 0.50; out[2] += sheen * 0.64;
+      out[0] += sheen * 0.42 * SKYC[0]; out[1] += sheen * 0.50 * SKYC[1]; out[2] += sheen * 0.64 * SKYC[2];
       // the lit flank: a low warm Sun from the left and a little beyond grazes the left edges
-      const rim = Math.pow(sstep(0.70, 1.0, q), 2) * sstep(0.1, -0.6, px) * (1 - wet * 0.6) * 0.22;
-      out[0] += rim * 1.0; out[1] += rim * 0.55; out[2] += rim * 0.22;
+      const rim = Math.pow(sstep(0.70, 1.0, q), 2) * sstep(0.1, -0.6, SIDE * px) * (1 - wet * 0.6) * 0.22 * RIMK;
+      out[0] += rim * 1.0 * RIMC[0]; out[1] += rim * 0.55 * RIMC[1]; out[2] += rim * 0.22 * RIMC[2];
       return sstep(1, 1 - 1.6 / Math.max(hw, 3), q);
     };
     const bx0 = Math.max(0, Math.floor(s.x - hw * 1.25)), bx1 = Math.min(W - 1, Math.ceil(s.x + hw * 1.25));
@@ -981,11 +1104,12 @@ function paintStones() {
       }
     } else {
       // on the bank: a dark contact shadow at its foot and the long shadow of a low Sun from the left
-      for (let y = Math.max(0, Math.floor(s.y - 2)); y < Math.min(H, s.y + hh * 0.5 + 6); y++) for (let x = Math.max(0, Math.floor(s.x - hw * 1.3)); x <= Math.min(W - 1, Math.ceil(s.x + hw * 5.5)); x++) {
+      const xa = SIDE > 0 ? s.x - hw * 1.3 : s.x - hw * 5.5, xb = SIDE > 0 ? s.x + hw * 5.5 : s.x + hw * 1.3;
+      for (let y = Math.max(0, Math.floor(s.y - 2)); y < Math.min(H, s.y + hh * 0.5 + 6); y++) for (let x = Math.max(0, Math.floor(xa)); x <= Math.min(W - 1, Math.ceil(xb)); x++) {
         const cx = (x - s.x) / (hw * 1.05), cy = (y - s.y) / (hh * 0.16 + 1.5);
         const contact = 0.75 * sstep(1, 0.3, cx * cx + cy * cy);
-        const lx = (x - (s.x + hw * 2.5)) / (hw * 3.1), ly = (y - (s.y + hh * 0.08)) / (hh * 0.26 + 1.5);
-        const lng = 0.55 * sstep(1, 0.3, lx * lx + ly * ly) * sstep(-1.3, -0.6, lx);
+        const lx = (x - (s.x + SIDE * hw * 2.5)) / (hw * 3.1), ly = (y - (s.y + hh * 0.08)) / (hh * 0.26 + 1.5);
+        const lng = 0.55 * sstep(1, 0.3, lx * lx + ly * ly) * sstep(-1.3, -0.6, SIDE * lx) * RIMK;
         const a = Math.max(contact, lng);
         if (a > 0) { const o = (y * W + x) * 3; LB[o] *= 1 - a * 0.85; LB[o + 1] *= 1 - a * 0.83; LB[o + 2] *= 1 - a * 0.78; }
       }
@@ -1022,7 +1146,7 @@ function develop() {
   const img = ctx.createImageData(W, H), d = img.data;
   for (let i = 0, o = 0; i < W * H; i++, o += 4) {
     for (let c = 0; c < 3; c++) {
-      let v = LB[i * 3 + c] * 1.12;
+      let v = LB[i * 3 + c] * 1.12 * EXPO;
       v = v / (1 + v * 0.42) * 1.26;                                 // a soft shoulder: bright things roll off, they do not clip
       d[o + c] = LUT[v <= 0 ? 0 : v >= 1 ? 4096 : (v * 4096) | 0];
     }
@@ -1045,7 +1169,7 @@ function limb(pts, bark) {
     run += L;
     for (let k = 0; k < N; k++) {
       const s0 = -1 + 2 * k / N, s1 = -1 + 2 * (k + 1) / N, sm = (s0 + s1) / 2;
-      const side = nx < 0 ? sm : -sm;                                // -1 = the edge on the Sun's side of the picture
+      const side = (nx < 0 ? sm : -sm) * SIDE;                       // -1 = the edge on the Sun's side of the picture
       const round = Math.sqrt(1 - sm * sm * 0.75);
       // bark: long plates split by dark fissures, both running with the wood
       const across = sm * a[2] / bark.plate;
@@ -1053,7 +1177,7 @@ function limb(pts, bark) {
       const fis = sstep(0.34, 0.24, nBark(run / (bark.plate * 2.1) + 40 + bark.seed, across * 1.9 + 7)) * bark.fissure;
       const fine = nBark(run / 5 + 9, across * 5 + bark.seed);
       const shade = (0.20 + 0.30 * round) * (0.62 + 0.76 * plate) * (1 - 0.6 * fis) * (0.82 + 0.36 * fine);
-      const rim = Math.pow(clamp((-side - 0.70) / 0.30, 0, 1), 1.4) * (0.55 + 0.9 * plate) * (1 - 0.5 * fis);   // low sunlight on the lit edge
+      const rim = Math.pow(clamp((-side - 0.70) / 0.30, 0, 1), 1.4) * (0.55 + 0.9 * plate) * (1 - 0.5 * fis) * RIMK;   // low sunlight on the lit edge
       const cool = Math.pow(clamp((side - 0.62) / 0.38, 0, 1), 2) * 0.22;                                       // sky light on the other
       const up = bark.c2 ? sstep(bark.turn[0], bark.turn[1], run + (plate - 0.5) * 160) : 0;
       const c0 = bark.c2 ? mix(bark.c[0], bark.c2[0], up) : bark.c[0], c1 = bark.c2 ? mix(bark.c[1], bark.c2[1], up) : bark.c[1], c2 = bark.c2 ? mix(bark.c[2], bark.c2[2], up) : bark.c[2];
@@ -1285,7 +1409,7 @@ function paintPine() {
     tufts.sort((p, q) => p[1] - q[1]);
     for (const [tx0, ty0, vy, vx] of tufts) {
       const edgeT = padShape(tx0 - cx, ty0 - cy, a, b, k);
-      const upper = clamp(-vy, 0, 1), sunSide = clamp(-vx * 0.8 + 0.2, 0, 1);
+      const upper = clamp(-vy, 0, 1), sunSide = clamp(-SIDE * vx * 0.8 + 0.2, 0, 1);
       const under = vy > 0.1;                                          // tufts on the underside hang out and down
       const sa = under ? Math.atan2(0.5 + vy, vx * 1.6 + side * 0.2) + j(0.6) : Math.atan2(vy * 0.6 - 0.9, vx * 1.2 + side * 0.15) + j(0.5);
       const nn = 12 + (r() * 9 | 0), len = 11 + 9 * r() + 7 * edgeT;
@@ -1293,8 +1417,8 @@ function paintPine() {
         const an = sa + (r() + r() + r() - 1.5) * 1.15, l = len * (0.55 + 0.5 * r());
         // deep inside and underneath is near black, the upper rim against the sky is lit, needles that point
         // toward the low Sun on the left glow
-        const facing = clamp(-Math.cos(an) * 0.8 - Math.sin(an) * 0.35, 0, 1);
-        const glow = sstep(0.62, 1.0, edgeT) * (0.15 + 0.85 * upper) * (0.25 + 0.75 * sunSide) * (0.4 + 0.9 * facing) * (r() < 0.65 ? 1 : 0.25) * (under ? 0.2 : 1) * (back ? 0.3 : 1);
+        const facing = clamp(-SIDE * Math.cos(an) * 0.8 - Math.sin(an) * 0.35, 0, 1);
+        const glow = sstep(0.62, 1.0, edgeT) * (0.15 + 0.85 * upper) * (0.25 + 0.75 * sunSide) * (0.4 + 0.9 * facing) * (r() < 0.65 ? 1 : 0.25) * (under ? 0.2 : 1) * (back ? 0.3 : 1) * RIMK;
         const body = (0.5 + 0.5 * upper) * (0.55 + 0.45 * edgeT) * (0.25 + 0.75 * r()) * (back ? 0.6 : 1);
         // undersides are lit by the bright sky and lake: a cool grey-green, never quite black
         const sheen = (under || vy > -0.2 ? 1 : 0.4) * (0.4 + 0.6 * r()) * 0.006;
@@ -1313,7 +1437,7 @@ function paintPine() {
       ctx.fillStyle = rgb(toScreen(0.050 * lit + 0.012), toScreen(0.030 * lit + 0.008), toScreen(0.016 * lit + 0.005));
       ctx.beginPath(); ctx.ellipse(x, yy, w + 0.6, s * 0.22, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = rgb(toScreen(0.20 * lit), toScreen(0.11 * lit), toScreen(0.05 * lit));
-      ctx.beginPath(); ctx.ellipse(x - w * 0.45, yy - 0.4, w * 0.35, s * 0.13, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(x - SIDE * w * 0.45, yy - 0.4, w * 0.35, s * 0.13, 0, 0, Math.PI * 2); ctx.fill();
     }
   }
 }
@@ -1498,6 +1622,42 @@ function paintGrasses() {
   }
 }
 
+// The pine, the maple and the grass are drawn after developing, in the colours of the baked morning. At any other
+// hour they are put into that hour's light: mostly the sky's (they stand against the light), a little of the Sun's,
+// at that hour's exposure. To relight a stroke without its background, it is drawn a second time over white: the two
+// drawings give, for every pixel, how much the foreground covers it and with what colour.
+let FG0 = null;
+const SRGB2LIN = new Float32Array(256);
+for (let i = 0; i < 256; i++) { const c = i / 255; SRGB2LIN[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+function holdForeground() { FG0 = ctx.getImageData(0, 0, W, H); }
+function lightForeground() {
+  const T = [0, 1, 2].map((c) => EXPO * (0.8 * SKYAMB[c] / K_AMB[4][1][c] + 0.2 * SUNCOL[c] / K_SUN[3][1][c]));
+  const enc = (v) => LUT[v <= 0 ? 0 : v >= 1 ? 4096 : (v * 4096) | 0];
+  const img = ctx.getImageData(0, 0, W, H), d = img.data, a0 = FG0.data;
+  const off = document.createElement('canvas'); off.width = W; off.height = H;
+  const main = ctx;
+  ctx = off.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  try { paintPine(); paintMaple(); paintGrasses(); } finally { ctx = main; }
+  const wd = off.getContext('2d').getImageData(0, 0, W, H).data;
+  for (let o = 0; o < d.length; o += 4) {
+    if (wd[o] === 255 && wd[o + 1] === 255 && wd[o + 2] === 255) continue;          // nothing of the foreground here
+    // coverage from the channel where the background is darkest (best conditioned): white - B = (255 - A)(1 - alpha) ... over two backgrounds
+    let c = 0; if (a0[o + 1] < a0[o + c]) c = 1; if (a0[o + 2] < a0[o + c]) c = 2;
+    const room = 255 - a0[o + c];
+    if (room <= 24) continue;                                        // a white background: the stroke cannot be told from it
+    const al = clamp(1 - (wd[o + c] - d[o + c]) / room, 0, 1);
+    if (al < 0.004) continue;
+    for (let k = 0; k < 3; k++) {
+      const fg = clamp((wd[o + k] - 255 * (1 - al)) / al, 0, 255);                   // the stroke's own colour
+      const v = SRGB2LIN[fg | 0] * T[k];
+      d[o + k] = a0[o + k] * (1 - al) + enc(v) * al;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  FG0 = null;
+}
+
 function finish() {
   // the lens and the film: corners a little darker, a trace of grain
   const img = ctx.getImageData(0, 0, W, H), d = img.data, r = rng('grain');
@@ -1507,6 +1667,27 @@ function finish() {
     d[o] = clamp(d[o] * v + g, 0, 255); d[o + 1] = clamp(d[o + 1] * v + g, 0, 255); d[o + 2] = clamp(d[o + 2] * v + g, 0, 255);
   }
   ctx.putImageData(img, 0, 0);
+}
+
+// ---------------------------------------------------------------- the hour on the page: name it, and offer others
+{
+  const pad = (n) => String(n).padStart(2, '0'), hhmm = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+  if (!BAKED) document.getElementById('sunline').textContent = `10 Nov 2026, ${TIME} JST: azimuth ${SUNAZ.toFixed(1)}°, altitude ${ALT.toFixed(1)}°`;
+  const go = (t) => {                                                // a new hour is a new painting: the page paints it from the start
+    const q = new URLSearchParams(location.search);
+    if (t === DEM.time) q.delete('time'); else q.set('time', t);
+    const qs = q.toString();
+    location.href = location.pathname + (qs ? '?' + qs.replace(/%3A/gi, ':') : '') + location.hash;
+  };
+  for (const b of document.querySelectorAll('#hours button[data-t]')) {
+    if (b.dataset.t === TIME) b.setAttribute('aria-current', 'true');
+    b.addEventListener('click', () => go(b.dataset.t));
+  }
+  const slider = document.getElementById('hour'), out = document.getElementById('hourOut');
+  slider.value = String(Math.round(hoursOf(TIME) * 60)); out.textContent = TIME;
+  slider.addEventListener('input', () => { out.textContent = hhmm(+slider.value); });
+  document.getElementById('paintHour').addEventListener('click', () => go(hhmm(+slider.value)));
+  slider.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(hhmm(+slider.value)); });
 }
 
 // ---------------------------------------------------------------- the stages, with a line of progress
@@ -1520,10 +1701,10 @@ const stages = [
   ['mirroring the far shore', () => { layBank(); buildMirror(); }],
   ['the lake', paintWater],
   ['the near bank', () => { paintBank(); paintPebbles(); paintStones(); }],
-  ['developing', develop],
+  ['developing', () => { develop(); if (!BAKED) holdForeground(); }],
   ['the pine', paintPine],
   ['the maple', paintMaple],
-  ['reeds, turf and pampas grass', paintGrasses],
+  ['reeds, turf and pampas grass', () => { paintGrasses(); if (!BAKED) lightForeground(); }],
   ['finishing', finish],
 ];
 (async () => {
@@ -1534,7 +1715,7 @@ const stages = [
     try { stages[i][1](); } catch (err) { lineEl.textContent = `stage "${stages[i][0]}" failed: ${err.message}`; window.__renderError = String(err); throw err; }
     if (i >= 8) await new Promise((res) => setTimeout(res, 0));
   }
-  lineEl.textContent = `${DEM.name} · seed ${SEED} · ${((performance.now() - t0) / 1000).toFixed(1)} s · try ?seed=another`;
+  lineEl.textContent = `${DEM.name} · ${TIME} · seed ${SEED} · ${((performance.now() - t0) / 1000).toFixed(1)} s · try ?seed=another`;
   window.__renderDone = true;
   document.documentElement.dataset.ready = 'true';
 })();
