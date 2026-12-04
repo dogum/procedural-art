@@ -81,8 +81,8 @@ class Sheet:
         y, x = np.mgrid[0:H, 0:W].astype(F32)
         self.x, self.y = x / H, y / H
         prng = np.random.default_rng(seed * 7919 + 11)
-        fine = value_noise(H, W, max(1.2, 0.0011 * H), prng, octaves=2)
-        fib = value_noise(H, W, max(2.0, 0.0028 * H), prng, octaves=2)
+        fine = value_noise(H, W, max(1.5, 0.0017 * H), prng, octaves=2)
+        fib = value_noise(H, W, max(2.5, 0.0045 * H), prng, octaves=2)
         cockle = value_noise(H, W, 0.05 * H, prng, octaves=2)
         t = 0.62 * fine + 0.30 * fib + 0.08 * cockle
         t = (t - t.mean()) / (t.std() + 1e-6)
@@ -103,8 +103,13 @@ class Sheet:
 
     # ---- laying strokes --------------------------------------------------------------
     def _lay(self, paths, widths, pressures, side, texture=1.0, land=0.35, taper=0.3, start_taper=0.06,
-             wobble=0.0, edge=0.12, runout=0.0):
-        """Lay strokes. paths: list of (K, 2) arrays in pixels. Everything per stroke."""
+             wobble=0.0, edge=0.12, runout=0.0, core=0.0, streaky=1.0, feather=0.0, load=1.0):
+        """Lay strokes. paths: list of (K, 2) arrays in pixels. Everything per stroke.
+        core     how much darker the middle of the band is than its edges (the stick pressed
+                 harder along its middle; the edges, pressed less, catch only the crowns of the grain)
+        streaky  how strongly the stick's worn face streaks the band (1 = a worn stick, 0 = even)
+        feather  how far in from the edge the band fades (a fraction of its width)
+        load     how much charcoal comes off per pass (a stick laid flat and pressed gives more)"""
         rng = self.rng
         H, W = self.H, self.W
         tooth = self.tooth
@@ -141,19 +146,20 @@ class Sheet:
             prof = prof * (1 + 0.18 * _noise1(nu, max(8.0, L / 5), rng))
             # the stick's worn face: streaks that run the whole length of the stroke
             if sd:
-                streak = 0.62 + 0.38 * _noise1(nv, max(1.2, nv / (3 + rng.uniform(0, 5))), rng)
-                streak *= 1 - 0.5 * texture * (rng.random(nv) < 0.12)
+                streak = 1 - streaky * 0.38 * (1 - _noise1(nv, max(1.2, nv / (3 + rng.uniform(0, 5))), rng))
+                streak *= 1 - 0.5 * streaky * texture * (rng.random(nv) < 0.12)
             else:
                 streak = np.ones(nv, F32)
             ragged = edge * (1 + _noise1(nu, max(5.0, L / 8), rng))
             ev = np.abs(v)[None, :]
-            edge_f = 1 - smoothstep(0.5 - np.maximum(ragged, 0.02)[:, None] - 0.06, 0.5, ev)
+            edge_f = 1 - smoothstep(0.5 - np.maximum(ragged, 0.02)[:, None] - 0.06 - feather, 0.5, ev)
+            cross = (1 - core) + core * np.maximum(np.cos(np.pi * np.clip(np.nan_to_num(ev), 0, 0.5)), 0) ** 0.8
             # the band narrows a little where the stick lifts off
             width_f = 0.55 + 0.45 * smoothstep(0, 0.25, un) * (1 - 0.5 * smoothstep(0.7, 1.0, un))
             vv = v[None, :] * ww * width_f[:, None]
             X = px[:, None] + nx[:, None] * vv
             Y = py[:, None] + ny[:, None] * vv
-            a = pr * prof[:, None] * streak[None, :] * edge_f
+            a = pr * prof[:, None] * streak[None, :] * edge_f * cross
             xs.append(X.ravel())
             ys.append(Y.ravel())
             vs.append(a.ravel().astype(F32))
@@ -169,7 +175,7 @@ class Sheet:
         fy = (Y - y0).astype(F32)
         gr = 0.42 * st['grain'] * self.tooth_amount
         # a light touch catches only the crowns of the grain; pressing harder fills the valleys
-        th = 1.0 - np.clip(A, 0, 1.6) * 0.8
+        th = 1.0 - np.clip(A, 0, 1.6) * 0.95
         tt = tooth.ravel()
         inc = np.zeros(H * W, F32)
         for ddx, ddy, wgt in ((0, 0, (1 - fx) * (1 - fy)), (1, 0, fx * (1 - fy)), (0, 1, (1 - fx) * fy), (1, 1, fx * fy)):
@@ -178,14 +184,18 @@ class Sheet:
             idx = iy[ok] * W + ix[ok]
             t = tt[idx]
             a_ = A[ok]
-            contact = (0.2 + 0.8 * smoothstep(th[ok] - gr, th[ok] + gr, t)) * np.minimum(a_, 1.4)
-            inc += np.bincount(idx, weights=contact * wgt[ok] * (step * step) * 0.9, minlength=H * W).astype(F32)
-        inc = inc.reshape(H, W)
+            # pressed hard, the stick fills the valleys too: grain shows where the pressure drops
+            floor = 0.2 + 0.65 * smoothstep(0.55, 1.15, a_)
+            contact = (floor + (1 - floor) * smoothstep(th[ok] - gr, th[ok] + gr, t)) * np.minimum(a_, 1.4) * load
+            inc += np.bincount(idx, weights=contact * wgt[ok] * (step * step) * 1.1, minlength=H * W).astype(F32)
+        # the dust spreads a little into the grain around where it lands
+        inc = ndi.gaussian_filter(inc.reshape(H, W), 0.00035 * H)
         cap = st['cap']
         self.d = cap - (cap - self.d) * np.exp(-inc / cap)
         self._frame()
 
-    def stroke(self, lines, pressure=0.8, width=0.006, side=False, wobble=0.15, taper=0.3, land=0.35, texture=1.0):
+    def stroke(self, lines, pressure=0.8, width=0.006, side=False, wobble=0.15, taper=0.3, land=0.35, texture=1.0,
+               broad=False):
         """Deliberate strokes: each line is a list of (x, y) in picture units, drawn once in order.
         width is a fraction of the picture height (the stick's tip, or its side when side=True)."""
         H = self.H
@@ -198,7 +208,8 @@ class Sheet:
             if len(P) > 2:
                 P = np.asarray(curve([tuple(p) for p in P], n=max(6, int(np.hypot(*np.ptp(P, 0)) / 6))), F32)
             paths.append(P)
-        self._lay(paths, ws, ps, [side] * n, texture=texture, land=land, taper=taper, wobble=wobble)
+        extra = dict(core=0.8, streaky=0.3, feather=0.2, edge=0.2, load=1.35) if broad else {}
+        self._lay(paths, ws, ps, [side or broad] * n, texture=texture, land=land, taper=taper, wobble=wobble, **extra)
 
     def trace(self, seeds, flow, length, mask=None, step=None, bend=1.0, stop=0.25, reverse=False, offset=None):
         """Paths from seed points (N x 2, pixels) along an angle field (radians, H x W or a number):
@@ -244,11 +255,13 @@ class Sheet:
 
     def hatch(self, mask, tone=0.5, flow=0.0, spacing=0.012, length=0.06, width=None, pressure=1.0, side=True,
               jitter=0.18, cross=0.0, bend=1.0, both=True, wobble=0.12, taper=0.35, land=0.35, density=1.0,
-              min_len=0.25, gamma=1.0, confine=True, name=None):
+              min_len=0.25, gamma=1.0, confine=True, broad=False, name=None):
         """Tone from many strokes. Seeds are scattered over `mask`; each stroke runs along `flow`
         (angle field or number) for about `length`; where `tone` (0 paper .. 1 as dark as the stick
         goes; number or field) is darker, strokes are closer and pressed harder. `cross` (radians)
-        adds a second pass at that angle to the first where the tone is above 0.55."""
+        adds a second pass at that angle to the first where the tone is above 0.55. broad=True lays
+        the stick flat on its side: wide soft bands, darker along their middle, grainy only at
+        their thinning edges (the way big tonal blocks are blocked in)."""
         rng = self.rng
         H, W = self.H, self.W
         m = np.clip(np.broadcast_to(np.asarray(mask, F32), (H, W)), 0, 1)
@@ -288,8 +301,9 @@ class Sheet:
             pr = (pressure * (0.28 + 0.85 * tv[keep2]) * rng.uniform(0.8, 1.15, len(keep2))).astype(F32)
             ws = (wd * rng.uniform(0.75, 1.25, len(keep2))).astype(F32)
             order = rng.permutation(len(paths))
+            extra = dict(core=0.8, streaky=0.3, feather=0.2, edge=0.2, load=1.35) if broad else {}
             self._lay([paths[i] for i in order], ws[order], pr[order], [side] * len(paths), land=land, taper=taper,
-                      wobble=wobble)
+                      wobble=wobble, **extra)
             tot += len(paths)
         if self._log:
             print(f"  {name or 'hatch':<20s} {tot:6d} strokes", flush=True)
@@ -381,6 +395,21 @@ class Sheet:
         self.d = self.d * (1 - m) + np.minimum(self.d, self.d * keep * 4) * m
         self._frame()
 
+    def lift(self, lines, width=0.004, amount=0.7):
+        """The edge of an eraser (or a kneaded one pinched to a point) pulled along lines: light
+        edges on feathers, a glint, a highlight drawn back into a dark."""
+        from PIL import ImageDraw
+        H = self.H
+        im = Image.new('F', (self.W, self.H), 0.0)
+        dr = ImageDraw.Draw(im)
+        for ln in lines:
+            P = [(float(px) * H, float(py) * H) for px, py in ln]
+            if len(P) > 2:
+                P = [(float(a) * H, float(b) * H) for a, b in curve([tuple(p) for p in ln], n=8)]
+            dr.line(P, fill=1.0, width=max(1, int(round(width * H))), joint='curve')
+        m = blur(np.asarray(im, F32), max(0.6, 0.25 * width * H))
+        self.erase(m, amount)
+
     def tone(self, mask, value, soft=0.004):
         """Charcoal dust laid flat and rubbed in with a rag or stump: a quick even tone, as a base
         to draw over. value 0..1."""
@@ -471,9 +500,9 @@ def _things(B, names):
 
 
 def draw_subject(sheet, B, mask, fade=1.0, fur=0.0, accents=(), darks=(), scale=1.0, broad=1.0, flow=None, light=None,
-                 lines=True, body=0.0, name='subject'):
+                 lines=True, body=0.0, dark_field=None, shade=0.8, name='subject'):
     """Draw a subject from a stage render the way a charcoal sketch is made, in passes:
-    placing lines, a broad light tone over the whole form, heavier strokes in the shadow family,
+    placing lines, big tonal blocks with the stick laid flat, the shadow shapes the same way pressed harder,
     the darkest darks (where the form turns away and where things meet), fur (short strokes along
     the growth, flicked across the outline), the outline found again where it is in shadow and
     lost where the light hits it, and dark accents (eyes, nose, claws) in compressed charcoal.
@@ -482,18 +511,20 @@ def draw_subject(sheet, B, mask, fade=1.0, fur=0.0, accents=(), darks=(), scale=
     fur      0 for smooth surfaces .. 1 for a scruffy coat
     accents  stage object names to put in as solid darks; darks: names to push darker overall
     scale    stroke size multiplier (1 = sized for a subject filling most of the sheet)
-    broad    how broad the tonal strokes are against their length (1 = a pencil-like hand, 2 = the
-             side of a stick laid flat, blocky masses)
+    broad    multiplies the width of the broad tonal strokes (1 = the stick laid flat, as drawn)
     flow     angle field (default B.flow); light: 0..1 field (default B.light)
-    body     a value laid over the whole subject in the light too (0 white .. 0.5 a mid-grey thing)"""
+    body     a value laid over the whole subject in the light too (0 white .. 0.5 a mid-grey thing)
+    dark_field  an H x W field 0..1 of markings drawn dark whatever the light (patches on a coat)
+    shade    the value of the shadow side (see values)"""
     H = sheet.H
     m = np.clip(mask, 0, 1)
     fl = B.flow if flow is None else flow
     fd = np.broadcast_to(np.asarray(fade, F32), m.shape)
-    v = values(B) if light is None else 1 - np.asarray(light, F32)
+    v = values(B, shade=shade) if light is None else 1 - np.asarray(light, F32)
     v = 1 - (1 - v) * (1 - body)
     sh = v
     dk = _things(B, darks)
+    dark_field = np.zeros_like(m) if dark_field is None else np.clip(np.asarray(dark_field, F32), 0, 1)
     k = scale
     # where one form passes in front of another inside the subject: a line a draughtsman would find
     inner = internal_edges(B, m)
@@ -507,28 +538,30 @@ def draw_subject(sheet, B, mask, fade=1.0, fur=0.0, accents=(), darks=(), scale=
     if lines:
         sheet.contour(m, weight=0.45 * fd, pressure=0.35, width=0.0018 * k, seg=(0.08, 0.22), gap=0.2, lost=0.05,
                       wobble=0.5, double=0.35, overshoot=0.3, name=f'{name} lines')
-    # 2. the big light tone: broad side strokes, leaving the lit planes as paper
-    t1 = m * fd * smoothstep(0.18, 0.75, v) * 0.85
+    # 2. the big tonal blocks: the stick laid flat, wide soft bands darker along their middle,
+    #    over everything not in full light; the lit planes stay paper
     kb = k * broad
-    sheet.hatch(m * (t1 > 0.03), tone=t1, flow=fl, spacing=0.022 * kb, width=0.015 * kb, length=0.085 * k,
-                pressure=0.62, jitter=0.22, name=f'{name} tone')
-    # 3. the shadow family, pressed harder
-    t2 = m * fd * smoothstep(0.55, 0.85, np.maximum(v, 0.75 * dk))
-    sheet.hatch(m * (t2 > 0.05), tone=t2, flow=fl, spacing=0.016 * kb, width=0.011 * kb, length=0.065 * k,
-                pressure=1.0, jitter=0.18, name=f'{name} shadow')
+    t1 = m * fd * smoothstep(0.18, 0.75, v) * 0.85
+    sheet.hatch(m * (t1 > 0.03), tone=t1, flow=fl, spacing=0.02 * kb, width=0.028 * kb, length=0.13 * k,
+                pressure=0.55, jitter=0.2, broad=True, density=0.9, name=f'{name} blocks')
+    # 3. the shadow shapes, the same way, pressed harder
+    t2 = m * fd * smoothstep(0.55, 0.85, np.maximum(np.maximum(v, 0.75 * dk), 0.8 * dark_field))
+    sheet.hatch(m * (t2 > 0.05), tone=t2, flow=fl, spacing=0.016 * kb, width=0.022 * kb, length=0.1 * k,
+                pressure=0.95, jitter=0.18, broad=True, name=f'{name} shadow shapes')
     # 4. darkest darks: the core of the shadow, under things, where forms overlap, inside the ears
-    t3 = m * fd * np.clip(np.maximum.reduce([smoothstep(0.86, 0.97, v) * 0.85, dk * 0.8, inner * 0.9]), 0, 1)
-    sheet.hatch(m * (t3 > 0.12), tone=t3, flow=fl, spacing=0.008 * kb, width=0.008 * kb, length=0.035 * k,
-                pressure=1.2, jitter=0.25, name=f'{name} darks')
-    # 5. fur: short strokes with the growth, and flicks across the outline
+    t3 = m * fd * np.clip(np.maximum.reduce([smoothstep(0.86, 0.97, v) * 0.85, dk * 0.8, inner * 0.9,
+                                             dark_field * 0.9]), 0, 1)
+    sheet.hatch(m * (t3 > 0.12), tone=t3, flow=fl, spacing=0.01 * kb, width=0.012 * kb, length=0.055 * k,
+                pressure=1.2, jitter=0.22, broad=True, name=f'{name} darks')
+    # 5. texture on top, sparse: a few strokes with the form (or with the growth of a coat)
+    tf = m * fd * (0.15 + 0.85 * smoothstep(0.2, 0.9, sh))
+    sheet.hatch(m, tone=tf, flow=fl, spacing=0.016 * k, width=0.005 * k, length=0.04 * k, side=True,
+                pressure=0.8, jitter=0.3, density=0.25 + 0.35 * fur, name=f'{name} texture')
     if fur:
-        tf = m * fd * (0.15 + 0.85 * smoothstep(0.2, 0.9, sh)) * fur
-        sheet.hatch(m, tone=tf, flow=fl, spacing=0.010 * k, width=0.0045 * k, length=0.028 * k, side=False,
-                    pressure=0.85, jitter=0.35, density=0.8 * fur, name=f'{name} fur')
-        edge = np.clip(blur(m, 0.004 * H) - blur(m, 0.0012 * H) * 0.0, 0, 1)
+        edge = np.clip(blur(m, 0.004 * H), 0, 1)
         band = smoothstep(0.15, 0.5, edge) * (1 - smoothstep(0.6, 0.95, edge))
-        sheet.hatch(band, tone=band * fd * (0.45 + 0.55 * sh) * fur, flow=fl, spacing=0.007 * k, width=0.004 * k,
-                    length=0.022 * k, side=False, pressure=0.9, jitter=0.45, both=False, density=fur,
+        sheet.hatch(band, tone=band * fd * (0.45 + 0.55 * sh) * fur, flow=fl, spacing=0.008 * k, width=0.004 * k,
+                    length=0.022 * k, side=False, pressure=0.9, jitter=0.45, both=False, density=0.8 * fur,
                     confine=False, name=f'{name} flicks')
     # 6. the outline, found where it is in shadow and lost in the light
     sheet.contour(m, weight=fd * (0.15 + 0.85 * smoothstep(0.2, 0.9, blur(sh, 0.004 * H))), pressure=0.95,
@@ -540,20 +573,21 @@ def draw_subject(sheet, B, mask, fade=1.0, fur=0.0, accents=(), darks=(), scale=
         if acc.max() > 0.2:
             stick = sheet.stick
             sheet.set_stick('compressed')
-            sheet.hatch(acc, tone=acc * 1.1, flow=fl, spacing=0.0035 * k, width=0.004 * k, length=0.012 * k,
-                        side=False, pressure=1.4, jitter=0.5, min_len=0.1, density=2.0, name=f'{name} accents')
-            sheet.contour(acc, weight=1.0, pressure=1.2, width=0.003 * k, seg=(0.01, 0.04), gap=0.1, lost=0.0,
-                          name=f'{name} accent edges')
+            sheet.hatch(acc, tone=acc * 1.1, flow=fl, spacing=0.005 * k, width=0.006 * k, length=0.012 * k,
+                        side=True, pressure=1.3, jitter=0.4, min_len=0.1, density=1.4, name=f'{name} accents')
+            sheet.contour(acc, weight=1.0, pressure=1.1, width=0.0028 * k, seg=(0.01, 0.04), gap=0.25, lost=0.0,
+                          double=0.0, name=f'{name} accent edges')
             sheet.set_stick(stick)
     # 8. lift the brightest lights with the eraser
     hi = m * (1 - smoothstep(0.02, 0.12, v)) * fd
     sheet.erase(blur(hi, 0.003 * H), amount=0.45)
 
 
-def values(B, key=None):
+def values(B, key=None, shade=0.8):
     """How dark each point of a stage render should be drawn, 0 (paper) .. 1, the way the planes
     of a form are ranked in a drawing: the lit side in a few light values, the turn, the core of
-    the shadow darkest, reflected light lifting it a little toward the ground, cast shadows."""
+    the shadow darkest, reflected light lifting it a little toward the ground, cast shadows.
+    shade is the value of the shadow side (0.8 a strong light; 0.6 keeps a pale coat pale in shadow)."""
     n = B.normal
     kv = np.asarray(B.scene.key if key is None else key, F32)
     lam = n[0] * kv[0] + n[1] * kv[1] + n[2] * kv[2]
@@ -561,11 +595,10 @@ def values(B, key=None):
     v_lit = 0.06 + 0.64 * (1 - lit) ** 1.35
     turn = smoothstep(0.0, -0.25, lam)
     refl = smoothstep(-0.55, -0.95, lam) * smoothstep(0.1, -0.6, n[1])     # faces turned down get the ground's light
-    v_sh = 0.80 + 0.14 * turn - 0.16 * refl
+    v_sh = shade + 0.14 * turn - 0.16 * refl
     v = np.where(lam > 0, v_lit, v_sh)
     # cast shadows: lit by its normal but the stage found something in the way
     cast = (lam > 0.05) * (1 - smoothstep(0.02, 0.25, B.light / np.maximum(lit, 1e-3) * 0.85))
-    v = np.maximum(v, 0.78 * cast)
     # local value: a dark coat (or a black nose) is darker in the light too
     loc = np.zeros_like(v)
     for nm, th in B.things.items():
@@ -575,6 +608,7 @@ def values(B, key=None):
         lum = float(np.dot(th.color, [0.299, 0.587, 0.114]))
         loc = np.maximum(loc, mk * np.clip((0.72 - lum) / 0.6, 0, 1))
     v = 1 - (1 - v) * (1 - 0.7 * loc)
+    v = np.maximum(v, 0.78 * cast * shade / 0.8)
     return np.clip(v, 0, 1).astype(F32)
 
 
