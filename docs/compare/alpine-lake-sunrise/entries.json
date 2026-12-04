@@ -1,0 +1,46 @@
+[
+ {
+  "model": "Claude",
+  "version": "",
+  "via": "Claude chat",
+  "turns": null,
+  "date": "2026-11-21",
+  "branch": "",
+  "notes": "",
+  "files": [
+   "../../canvas/crystal-tarn.html"
+  ],
+  "main": "../../canvas/crystal-tarn.html",
+  "bytes": 79296,
+  "render_s": 4.3,
+  "deterministic": true,
+  "page_errors": false,
+  "log": [
+   "crystal-tarn.html: 4.3 s, page errors: none -> /home/user/procedural-art/docs/compare/alpine-lake-sunrise/claude.png",
+   "repeat render identical"
+  ],
+  "thumb": "claude.jpg"
+ },
+ {
+  "model": "OpenAI Codex",
+  "version": "",
+  "via": "Codex",
+  "turns": null,
+  "date": "2026-11-21",
+  "branch": "",
+  "notes": "",
+  "files": [
+   "../../canvas/larkspur-mere.html"
+  ],
+  "main": "../../canvas/larkspur-mere.html",
+  "bytes": 78100,
+  "render_s": 6.0,
+  "deterministic": true,
+  "page_errors": false,
+  "log": [
+   "larkspur-mere.html: 6.0 s, page errors: none -> /home/user/procedural-art/docs/compare/alpine-lake-sunrise/openai-codex.png",
+   "repeat render identical"
+  ],
+  "thumb": "openai-codex.jpg"
+ }
+]

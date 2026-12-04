@@ -1,0 +1,24 @@
+[
+ {
+  "model": "OpenAI Codex",
+  "version": "",
+  "via": "Codex",
+  "turns": null,
+  "date": "2026-11-21",
+  "branch": "",
+  "notes": "",
+  "files": [
+   "../../canvas/vesper-reach.html"
+  ],
+  "main": "../../canvas/vesper-reach.html",
+  "bytes": 82602,
+  "render_s": 9.5,
+  "deterministic": true,
+  "page_errors": false,
+  "log": [
+   "vesper-reach.html: 9.5 s, page errors: none -> /home/user/procedural-art/docs/compare/coastal-citadel/openai-codex.png",
+   "repeat render identical"
+  ],
+  "thumb": "openai-codex.jpg"
+ }
+]

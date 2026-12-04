@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="The same creative brief given to different models, word for word, and their answers side by side.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 26 L12 10 L17 17 L21 12 L30 26 Z' fill='%23d8935c'/%3E%3C/svg%3E">
+<title>Same brief · procedural-art</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../paint/paint.css">
+<style>
+.lede{max-width:64ch;font-size:1.1rem;margin:.6em 0 0}
+.brief{border-top:1px solid var(--rule);margin-top:clamp(28px,5vw,56px);padding-top:18px}
+.brief h2{font-family:var(--display);font-weight:800;text-transform:uppercase;font-size:clamp(1.5rem,2.6vw,2.2rem);line-height:.95;margin:0 0 .2em}
+.meta,.entry figcaption{font-family:var(--mono);font-size:.76rem;color:var(--muted);line-height:1.6}
+.entry figcaption b{color:var(--ink);font-weight:500}
+.entries{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:clamp(14px,2vw,24px);margin-top:12px}
+.entry{margin:0} .entry .frame{display:block} .entry img{display:block;width:100%;height:auto}
+.empty{font-family:var(--mono);font-size:.8rem;color:var(--muted)}
+details{margin:1em 0} summary{cursor:pointer;font-family:var(--mono);font-size:.8rem}
+pre{white-space:pre-wrap;font-family:var(--mono);font-size:.78rem;line-height:1.55;background:var(--sheet);padding:14px;border-radius:2px;overflow:auto}
+code{font-family:var(--mono);font-size:.9em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><span><b>procedural-art</b> · same brief</span><nav aria-label="Site"><a href="../">Showcase</a><a href="../canvas/">One file, one landscape</a><a href="https://github.com/dogum/procedural-art">GitHub</a></nav></div>
+  <h1>Same brief, <span class="thin">different models</span></h1>
+  <p class="lede">Each brief below went to several models word for word, with the same rules: no image model, no downloaded pictures, as many rounds of looking at their own work as they like. Every answer is rendered here by the same harness and shown with credit to the model that made it.</p>
+  <section class="brief" id="alpine-lake-sunrise">
+    <h2>An alpine lake at sunrise</h2>
+    <p class="meta">canvas · 2 answers</p>
+    <div class="entries">
+      <figure class="entry">
+        <a class="frame" href="alpine-lake-sunrise/../../canvas/crystal-tarn.html"><img src="alpine-lake-sunrise/claude.jpg" alt="An alpine lake at sunrise, the answer by Claude" loading="lazy"></a>
+        <figcaption><b>Claude</b> · Claude chat<br>79 KB · 4.3 s to paint · same picture every time</figcaption>
+      </figure>
+      <figure class="entry">
+        <a class="frame" href="alpine-lake-sunrise/../../canvas/larkspur-mere.html"><img src="alpine-lake-sunrise/openai-codex.jpg" alt="An alpine lake at sunrise, the answer by OpenAI Codex" loading="lazy"></a>
+        <figcaption><b>OpenAI Codex</b> · Codex<br>78 KB · 6.0 s to paint · same picture every time</figcaption>
+      </figure>
+    </div>
+    <details><summary>The brief, as every model received it</summary><pre>Create an extraordinary, photorealistic fantasy landscape entirely through procedural code.
+
+Scene: An ancient forest surrounding a crystal-clear alpine lake at sunrise. Towering trees with mathematically generated branching structures, thousands of individually rendered leaves, glowing wildflowers, intricate moss-covered rocks, distant mountains, atmospheric mist, and golden sunlight filtering through the canopy. The perfectly still lake reflects the entire landscape with physically inspired reflections and subtle ripples.
+
+Technical requirements:
+- Use only HTML5 Canvas and vanilla JavaScript.
+- Render at exactly 1920×1080 resolution.
+- No AI-generated images, SVG imports, external assets, libraries, textures, or image files.
+- Generate every pixel procedurally using mathematics and code.
+- Implement fractal branching, layered Perlin/fBm noise, atmospheric scattering, particle systems, volumetric-looking light shafts, procedural terrain, and realistic water reflections.
+- Use thousands of individually computed details and carefully controlled color gradients.
+- Include a seeded random generator for reproducible results.
+- Prioritize visual quality, depth, realistic lighting, and sophisticated composition over code brevity.
+
+The final result should resemble a magnificent 19th-century Romantic landscape painting, with cinematic lighting and extraordinary natural detail.
+
+Deliver one complete, self-contained HTML file (and/or artifact) containing all HTML, CSS, and JavaScript. It must run locally in a browser without internet access. Do not use image generation tools or external resources.</pre></details>
+  </section>
+  <section class="brief" id="charcoal-animals">
+    <h2>Three charcoal sketches: a dog, a tree frog, a crow</h2>
+    <p class="meta">image · 0 answers</p>
+    <div class="entries">
+      <p class="empty">No answers yet. Run <code>python scripts/compare.py prompt charcoal-animals</code> and paste it into a model's session.</p>
+    </div>
+    <details><summary>The brief, as every model received it</summary><pre>Make three charcoal sketches with code, each as its own PNG at 1200×1600 (portrait): a scruffy dog sitting, seen three-quarter; a tree frog clinging to a branch with a couple of leaves; a crow standing with one wing raised.
+
+They should look like soft vine charcoal or graphite on warm grey paper, drawn by a confident hand: tone built from many strokes that follow the form (along fur, along feathers, around the frog&#x27;s body), darks massed where the form turns away from the light, paper left for the lights, crisp dark accents at eyes, nose, beak and feet, contours that are lost and found, the drawing fading out unfinished toward the edges, and a smudged cast shadow underneath. Anatomy must be right and recognisable at a glance.
+
+Rules: no generative image model and no photographs or downloaded images. Write the code that makes the marks (any language), run it, and deliver the three PNGs (charcoal-dog.png, charcoal-frog.png, charcoal-crow.png) and the code.</pre></details>
+  </section>
+  <section class="brief" id="coastal-citadel">
+    <h2>A citadel on sea cliffs at twilight</h2>
+    <p class="meta">canvas · 1 answer</p>
+    <div class="entries">
+      <figure class="entry">
+        <a class="frame" href="coastal-citadel/../../canvas/vesper-reach.html"><img src="coastal-citadel/openai-codex.jpg" alt="A citadel on sea cliffs at twilight, the answer by OpenAI Codex" loading="lazy"></a>
+        <figcaption><b>OpenAI Codex</b> · Codex<br>83 KB · 9.5 s to paint · same picture every time</figcaption>
+      </figure>
+    </div>
+    <details><summary>The brief, as every model received it</summary><pre>Create an extraordinary, photorealistic fantasy landscape entirely through procedural code.
+
+Scene: A breathtaking, otherworldly coastal landscape at twilight, where colossal jagged cliffs rise dramatically above a vast, luminous ocean. An ancient stone fortress, partially reclaimed by nature, clings to the edge of the highest cliff, its towering spires and weathered arches silhouetted against a spectacular sky filled with glowing amber, violet, and deep crimson clouds. Countless waterfalls cascade from the cliffs into the misty sea below, creating delicate veils of spray illuminated by the fading sunlight. Intricate rock formations, windswept trees, patches of vibrant wildflowers, and winding stone pathways cover the rugged terrain. Far beyond the cliffs, enormous mountainous islands emerge from layers of atmospheric haze, while scattered seabirds circle through the golden light. The ocean shimmers with physically inspired reflections, intricate wave patterns, and glowing highlights that trace the movement of the water. Dramatic shafts of sunlight pierce through openings in the clouds, illuminating portions of the fortress and casting immense shadows across the landscape. The composition conveys an overwhelming sense of scale, ancient mystery, and sublime natural beauty, blending extraordinary environmental detail with the grandeur of a legendary fantasy world.
+
+Technical requirements:
+
+* Use only HTML5 Canvas and vanilla JavaScript.
+* Render at exactly 1920×1080 resolution.
+* No AI-generated images, SVG imports, external assets, libraries, textures, or image files.
+* Generate every pixel procedurally using mathematics and code.
+* Implement fractal branching, layered Perlin/fBm noise, atmospheric scattering, particle systems, volumetric-looking light shafts, procedural terrain, and realistic water reflections.
+* Use thousands of individually computed details and carefully controlled color gradients.
+* Include a seeded random generator for reproducible results.
+* Prioritize visual quality, depth, realistic lighting, and sophisticated composition over code brevity.
+
+The final result should resemble a monumental 19th-century Romantic masterpiece, inspired by the sublime grandeur of classical landscape paintings, with breathtaking cinematic lighting, dramatic atmospheric depth, extraordinary architectural and natural detail, and an epic sense of scale. The composition should evoke the awe, mystery, and timeless beauty of a lost fantasy civilization, while maintaining exceptional photorealism and visual sophistication.
+
+Deliver one complete, self-contained HTML file containing all HTML, CSS, and JavaScript. It must run locally in a browser without internet access. Do not use image generation tools or external resources.</pre></details>
+  </section>
+  <section class="brief" id="fuji-from-kawaguchi">
+    <h2>The real Mount Fuji from Lake Kawaguchi at first light</h2>
+    <p class="meta">canvas · 1 answer</p>
+    <div class="entries">
+      <figure class="entry">
+        <a class="frame" href="fuji-from-kawaguchi/../../canvas/fuji-at-first-light.html"><img src="fuji-from-kawaguchi/claude.jpg" alt="The real Mount Fuji from Lake Kawaguchi at first light, the answer by Claude" loading="lazy"></a>
+        <figcaption><b>Claude</b> · Claude Code, this repository<br>239 KB · 5.3 s to paint · same picture every time<br>made with the procedural-canvas skill and real elevation baked into the file</figcaption>
+      </figure>
+    </div>
+    <details><summary>The brief, as every model received it</summary><pre>Paint the real Mount Fuji as seen from the north shore of Lake Kawaguchi (about 35.522 N, 138.765 E) at first light on a clear November morning, entirely through procedural code.
+
+The mountain must be recognisably the real one: its true silhouette, its proportions against the far shore, its snow in the gullies, lit from the east-south-east by a Sun about 8 degrees high. You may use real elevation data while you work, but the finished file must hold everything it needs. Invent the foreground (a lakeside bank, stones, a tree or two) and the weather, and say in a caption on the page what is real and what is invented.
+
+Technical requirements:
+
+* One complete, self-contained HTML file: HTML5 Canvas and vanilla JavaScript only, no libraries, no images, no fonts, no network.
+* Render at exactly 1920×1080.
+* A seeded random generator, taking `?seed=` from the address, so the same seed gives the same picture.
+* Set `document.documentElement.dataset.ready = &#x27;true&#x27;` when the picture is finished.
+* Prioritise realism of light, water and terrain over code brevity.</pre></details>
+  </section>
+  <section class="brief" id="ruined-abbey">
+    <h2>A ruined abbey by a loch at moonrise</h2>
+    <p class="meta">canvas · 1 answer</p>
+    <div class="entries">
+      <figure class="entry">
+        <a class="frame" href="ruined-abbey/../../canvas/the-last-vespers.html"><img src="ruined-abbey/openai-codex.jpg" alt="A ruined abbey by a loch at moonrise, the answer by OpenAI Codex" loading="lazy"></a>
+        <figcaption><b>OpenAI Codex</b> · Codex<br>91 KB · 11.5 s to paint · same picture every time<br>animated; the thumbnail is the first frame</figcaption>
+      </figure>
+    </div>
+    <details><summary>The brief, as every model received it</summary><pre>Create an extraordinary, photorealistic fantasy landscape entirely through procedural code.
+
+Scene: The roofless ruins of a vast Gothic abbey stand on a grassy promontory above a dark, mirror-calm Highland loch at dusk, in the fleeting moment when the last of the sunset and a rising full moon share the sky. The abbey&#x27;s towering west front dominates the right of the frame, its great pointed-arch window half collapsed into broken tracery, flanked by a receding colonnade of crumbling nave arches, clustered columns, and tumbled heaps of weathered sandstone veined with cracks, moss, lichen, and climbing ivy. On the left, a grove of ancient leafless oaks with contorted, hollow-knotted trunks claws upward, their branches forking again and again into an intricate web of twigs silhouetted against the glowing sky. In the west, a narrow band of deep amber and crimson afterglow burns beneath long layered clouds whose undersides still glow orange while their tops fade to slate, and the sky deepens overhead through dusty mauve into indigo scattered with the first stars. In the east, an enormous pale-gold moon rises directly behind the abbey, its light streaming through the empty window tracery in distinct volumetric shafts that fall across a luminous fog bank rolling off the loch and pooling around the ruins and the roots of the oaks. Beyond the water, heather-covered hills fold into one another and dissolve into layers of blue haze. The foreground is rough moorland of bracken, heather, and tall foxgloves in muted purples and rusts, with scattered fallen stones and a worn path leading toward the abbey door, while dozens of drifting will-o&#x27;-the-wisp lights float through the fog near the ground. The loch mirrors the burning clouds, the silhouetted oaks, the ruin, and the moon with physically inspired reflections, its long column of moonlight breaking into shimmering fragments where faint ripples disturb the surface, and reeds stand in the still shallows near the shore. The composition conveys melancholy, mystery, and sublime grandeur, the transience of human ambition set against the endurance of nature.
+
+Technical requirements:
+
+* Use only HTML5 Canvas and vanilla JavaScript.
+* Render at exactly 1920×1080 resolution.
+* No AI-generated images, SVG imports, external assets, libraries, textures, or image files.
+* Generate every pixel procedurally using mathematics and code.
+* Implement fractal branching, layered Perlin/fBm noise, atmospheric scattering, particle systems, volumetric-looking light shafts, procedural terrain, and realistic water reflections.
+* Use thousands of individually computed details and carefully controlled color gradients.
+* Include a seeded random generator for reproducible results.
+* Prioritize visual quality, depth, realistic lighting, and sophisticated composition over code brevity.
+
+The final result should resemble a haunting 19th-century Romantic masterpiece in the spirit of Caspar David Friedrich and J.M.W. Turner, with dramatic dual-source cinematic lighting, rich atmospheric depth, extraordinary architectural and natural detail, and a powerful sense of solitude and scale. The composition should evoke the awe and melancholy of a forgotten sacred place reclaimed by time, while maintaining exceptional photorealism and visual sophistication.
+
+Deliver one complete, self-contained HTML file containing all HTML, CSS, and JavaScript. It must run locally in a browser without internet access. Do not use image generation tools or external resources.</pre></details>
+  </section>
+</div>
+</body>
+</html>

@@ -1,0 +1,24 @@
+[
+ {
+  "model": "Claude",
+  "version": "",
+  "via": "Claude Code, this repository",
+  "turns": null,
+  "date": "2026-12-04",
+  "branch": "",
+  "notes": "made with the procedural-canvas skill and real elevation baked into the file",
+  "files": [
+   "../../canvas/fuji-at-first-light.html"
+  ],
+  "main": "../../canvas/fuji-at-first-light.html",
+  "bytes": 239090,
+  "render_s": 5.3,
+  "deterministic": true,
+  "page_errors": false,
+  "log": [
+   "fuji-at-first-light.html: 5.3 s, page errors: none -> /home/user/procedural-art/docs/compare/fuji-from-kawaguchi/claude.png",
+   "repeat render identical"
+  ],
+  "thumb": "claude.jpg"
+ }
+]

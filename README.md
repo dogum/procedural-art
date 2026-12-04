@@ -230,7 +230,7 @@ The gallery started as a comparison. *Crystal Tarn* (Claude) and *Larkspur Mere*
 
 <img src="docs/media/cv_same_prompt_mountains.jpg" alt="The mountains of both pieces at full size: soft glowing ridges on the left, crisp snow, rock and cast shadows on the right" width="840">
 
-The four Codex pieces are kept exactly as generated, with credit. What both approaches teach (terrain as geometry in metres, water in linear light with Fresnel, refraction and absorption, each landform reflected about its own waterline, light shafts only where something breaks the light) is written up as the `procedural-canvas` skill, with a headless harness that renders a piece, times it and checks that a second render is identical, and `bake_dem.py`, which puts a real mountain into a file. *Fuji at first light* was made with it.
+The four Codex pieces are kept exactly as generated, with credit. What both approaches teach (terrain as geometry in metres, water in linear light with Fresnel, refraction and absorption, each landform reflected about its own waterline, light shafts only where something breaks the light) is written up as the `procedural-canvas` skill. The comparison is now a running format: **[Same brief, different models](https://dogum.github.io/procedural-art/compare/)** gives one brief, word for word, to several models and shows every answer rendered by the same harness, with credit (`compare/README.md` says how to run a brief on another model). The skill also has a headless harness that renders a piece, times it and checks that a second render is identical, and `bake_dem.py`, which puts a real mountain into a file. *Fuji at first light* was made with it.
 
 ## Install
 
