@@ -238,7 +238,7 @@ The four Codex pieces are kept exactly as generated, with credit. What both appr
 
 <img src="docs/media/compare_charcoal_grid.jpg" alt="Three rows of charcoal sketches of a crow, a dog and a tree frog, one row per model: Gemini Neon, OpenAI Codex Astra and Claude" width="840">
 
-Codex's are the most convincing animals; Gemini's crow is the strongest single drawing; Claude's have the most charcoal-like strokes but the weakest anatomy, although Claude alone had seen the post that inspired the brief. The skill also has a headless harness that renders a piece, times it and checks that a second render is identical, and `bake_dem.py`, which puts a real mountain into a file. *Fuji at first light* was made with it, and so was a second real mountain, *The Matterhorn from the Riffelsee*:
+Codex's are the most convincing animals; Gemini's crow is one of the strongest single drawings; Claude's first round had the most charcoal-like strokes but the weakest anatomy, although Claude alone had seen the post that inspired the brief. Claude then studied the other two answers' published code and drew a second round, shown as its own row: the frog is now a real tree frog, but Codex still leads on anatomy. The skill also has a headless harness that renders a piece, times it and checks that a second render is identical, and `bake_dem.py`, which puts a real mountain into a file. *Fuji at first light* was made with it, and so was a second real mountain, *The Matterhorn from the Riffelsee*:
 
 <img src="docs/media/cv_matterhorn.jpg" alt="The Matterhorn mirrored in the Riffelsee on a clear morning" width="840">
 

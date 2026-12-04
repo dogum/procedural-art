@@ -124,7 +124,7 @@ In your own script the pieces are `Painting(..., tape='full')`, `p.replay(tape, 
 
 ## Charcoal
 
-When the user asks for a charcoal, graphite or pencil drawing, use `scripts/fusain.py`: build the subject on the 3D stage, render its buffers, then `draw_subject(sheet, B, mask, ...)` lays the passes in a draughtsman's order (placing lines, broad tone, the shadow family, darks, texture along the form, a contour lost in the light, accents, lifted lights) and `ground_shadow` rubs in the cast shadow. Read `references/fusain.md` and one of `studies/sketch_dog.py`, `sketch_frog.py`, `sketch_crow.py` first. Its limits: the drawing is only as good as the 3D model's silhouette, and strokes follow the surface everywhere rather than being chosen to explain the form, so it reads busier than a practised hand; animals with complex anatomy (a frog's limbs) need many rounds.
+When the user asks for a charcoal, graphite or pencil drawing, use `scripts/fusain.py`. Draw the subject part by part: `s.mass(outline, ...)` models each part's tone from a hand-placed outline, `Part.tufts` lays fur in curved locks, `s.between` hatches across a form between two guide curves, and `s.digit`, `s.feather` and `s.eye` draw toes, feathers and eyes, back to front. A subject built on the 3D stage can instead be drawn with `draw_subject(sheet, B, mask, ...)`. Read `references/fusain.md` and one of `studies/sketch_dog.py`, `sketch_frog.py`, `sketch_crow.py` first. Its limits: anatomy is only as good as the outlines you place, so animals take several rounds of looking, and next to the best answers on the comparison page its parts read smoother and rounder than a practised hand would draw them.
 
 ## Watercolour
 

@@ -47,7 +47,7 @@
  },
  {
   "model": "Claude",
-  "version": "",
+  "version": "round 1",
   "via": "Claude Code, this repository's fusain.py and stage.py",
   "turns": 2,
   "date": "2026-12-04",
@@ -66,5 +66,27 @@
   "main": "claude/charcoal-crow.png",
   "bytes": 2418616,
   "thumb": "claude.jpg"
+ },
+ {
+  "model": "Claude",
+  "version": "round 2",
+  "via": "Claude Code, fusain.py after studying the other answers' code",
+  "turns": 2,
+  "date": "2026-12-04",
+  "branch": "",
+  "notes": "drawn after studying the other two answers' code and the post that inspired the brief",
+  "files": [
+   "claude-round-2/NOTES.md",
+   "claude-round-2/charcoal-crow.png",
+   "claude-round-2/charcoal-dog.png",
+   "claude-round-2/charcoal-frog.png",
+   "claude-round-2/fusain.py",
+   "claude-round-2/sketch_crow.py",
+   "claude-round-2/sketch_dog.py",
+   "claude-round-2/sketch_frog.py"
+  ],
+  "main": "claude-round-2/charcoal-crow.png",
+  "bytes": 1864935,
+  "thumb": "claude-round-2.jpg"
  }
 ]
