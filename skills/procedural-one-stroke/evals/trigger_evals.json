@@ -1,0 +1,82 @@
+[
+  {
+    "query": "draw a horse in one continuous line, never lifting the pen, and animate it being drawn",
+    "should_trigger": true
+  },
+  {
+    "query": "can you do an enso but the circle turns into a sleeping fox? one brush stroke, ink running out",
+    "should_trigger": true
+  },
+  {
+    "query": "i want a video of a single brush stroke painting a whole landscape start to finish, made with code not an image model",
+    "should_trigger": true
+  },
+  {
+    "query": "one-line drawing of my favourite lighthouse in pencil with some shading, single unbroken line",
+    "should_trigger": true
+  },
+  {
+    "query": "make a scratchboard style picture of an owl using one scratch that never stops, with colours underneath",
+    "should_trigger": true
+  },
+  {
+    "query": "watercolor whale painted in a single stroke where the paint runs out toward the tail",
+    "should_trigger": true
+  },
+  {
+    "query": "do another one of those one stroke animals like the squirrel and the koala, this time an otter",
+    "should_trigger": true
+  },
+  {
+    "query": "simulate one dip of ink on rice paper drawing bamboo until the brush is dry, as a short clip",
+    "should_trigger": true
+  },
+  {
+    "query": "single stroke oil painting of a breaking wave, I want to see the bristles",
+    "should_trigger": true
+  },
+  {
+    "query": "can a whole city skyline be drawn without lifting the pencil? show me",
+    "should_trigger": true
+  },
+  {
+    "query": "paint me a street in the rain in oils, thousands of brush strokes, from code",
+    "should_trigger": false
+  },
+  {
+    "query": "turn this photo into a watercolour",
+    "should_trigger": false
+  },
+  {
+    "query": "trace this logo into a single-path svg for laser engraving",
+    "should_trigger": false
+  },
+  {
+    "query": "charcoal sketch of a dog with soft fur and a detailed face",
+    "should_trigger": false
+  },
+  {
+    "query": "write a python script that generates a random continuous-line space filling curve",
+    "should_trigger": false
+  },
+  {
+    "query": "woodcut print of Mount Hood from Portland",
+    "should_trigger": false
+  },
+  {
+    "query": "which brush should I buy to practise enso circles?",
+    "should_trigger": false
+  },
+  {
+    "query": "midjourney prompt for a minimalist one line drawing of a face",
+    "should_trigger": false
+  },
+  {
+    "query": "make a line chart of our monthly signups",
+    "should_trigger": false
+  },
+  {
+    "query": "one html file that draws a mountain lake in canvas, no libraries",
+    "should_trigger": false
+  }
+]

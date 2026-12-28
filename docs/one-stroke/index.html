@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Ten pictures, each drawn as one line that never lifts: oil, scratchboard, ink, pencil and watercolour, with every point placed by hand and only the physics simulated. No image model.">
+<meta property="og:title" content="One stroke, never lifted">
+<meta property="og:description" content="Ten pictures, each one unbroken line, in five simulated media. No image model.">
+<meta property="og:image" content="https://dogum.github.io/procedural-art/media/os_sheet.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 26 L12 10 L17 17 L21 12 L30 26 Z' fill='%23d8935c'/%3E%3C/svg%3E">
+<title>One stroke, never lifted · procedural-art</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../paint/paint.css">
+<style>
+.lede{max-width:62ch;font-size:1.1rem;margin:1em 0 0}
+.plate .main{order:0}
+.plate{padding-top:clamp(32px,5vw,72px)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,2.6vw,36px)}
+figure{margin:0}
+.frame video{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover}
+figcaption h3{font-family:var(--display);font-weight:800;text-transform:uppercase;font-size:clamp(1.3rem,2vw,1.7rem);line-height:.98;margin:.7em 0 .3em;text-wrap:balance}
+figcaption p{margin:0 0 .5em;font-size:1rem}
+.facts{font-family:var(--mono);font-size:.76rem!important;color:var(--muted)}
+.note{border-top:1px solid var(--rule);margin-top:clamp(32px,5vw,72px);padding-top:18px;max-width:78ch}
+.note h2{font-family:var(--display);font-weight:800;text-transform:uppercase;font-size:1.5rem;margin:0 0 .4em}
+pre{white-space:pre-wrap;font-family:var(--mono);font-size:.78rem;line-height:1.55;background:var(--sheet);padding:14px;border-radius:2px;overflow:auto}
+code{font-family:var(--mono);font-size:.9em}
+@media (max-width:900px){.plate{grid-template-columns:1fr}}
+@media (max-width:560px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><span><b>procedural-art</b> · one stroke</span><nav aria-label="Site"><a href="../">Showcase</a><a href="../canvas/">One file</a><a href="../paint/">The easel</a><a href="https://github.com/dogum/procedural-art">GitHub</a></nav></div>
+  <h1>One stroke, <span class="thin">never lifted</span></h1>
+  <p class="lede">Each picture below is a single line. The tool touches the sheet once and leaves it once. Claude typed where the hand goes, point by point: position, width, pressure. Code joined the points and worked out what paint, ink, graphite, water or a scratching nib would do along the way, and never what to draw. Press play to watch one being made.</p>
+
+    <section class="plate" aria-labelledby="m1">
+      <div class="margin">
+        <span class="pno">Oil</span>
+        <h2 id="m1">Paint that covers</h2>
+        <p>A round brush of 240 bristles on linen. Later paint sits in front of earlier paint, ridges catch the light, and two colours loaded side by side turn a petal from light to shadow in one pass.</p>
+        <div class="data">The one thing no real brush can do: this one is fed new colours while it stays on the canvas.</div>
+      </div>
+      <div class="main two">
+          <figure id="rose-from-the-outside-in">
+            <div class="frame"><video src="../media/os_rose_from_the_outside_in.mp4" poster="../media/os_rose_from_the_outside_in.jpg" width="720" height="900" controls muted playsinline preload="none" aria-label="A red rose with pale petal edges on a dark green ground, on bare linen, being drawn in one stroke"></video></div>
+            <figcaption><h3>A rose is a spiral</h3><p>Wound from the outer petals in, because in oil whatever comes later is nearer. The stroke stops at the heart.</p><p class="facts">319 points · 58 s · <a href="https://github.com/dogum/procedural-art/blob/main/skills/procedural-one-stroke/studies/rose_from_the_outside_in.stroke">the stroke itself</a></p></figcaption>
+          </figure>
+          <figure id="squirrel-at-sunrise">
+            <div class="frame"><video src="../media/os_squirrel_at_sunrise.mp4" poster="../media/os_squirrel_at_sunrise.jpg" width="720" height="900" controls muted playsinline preload="none" aria-label="A red squirrel sitting on a bough, facing a low sun in a banded sunrise, being drawn in one stroke"></video></div>
+            <figcaption><h3>Squirrel at sunrise</h3><p>Touches down as the sun and lifts from the sun’s reflection in the squirrel’s eye.</p><p class="facts">833 points · 72 s · <a href="https://github.com/dogum/procedural-art/blob/main/skills/procedural-one-stroke/studies/squirrel_at_sunrise.stroke">the stroke itself</a></p></figcaption>
+          </figure>
+      </div>
+    </section>
+    <section class="plate" aria-labelledby="m2">
+      <div class="margin">
+        <span class="pno">Scratchboard</span>
+        <h2 id="m2">Light out of black</h2>
+        <p>A black coat over colour. The point of the nib cuts one line; rolled onto its edge it drags a comb of them. What is scratched away cannot come back, so nothing can be drawn in front of anything.</p>
+        <div class="data">The colour was under the black before the line began.</div>
+      </div>
+      <div class="main two">
+          <figure id="fireworks-over-the-harbour">
+            <div class="frame"><video src="../media/os_fireworks_over_the_harbour.mp4" poster="../media/os_fireworks_over_the_harbour.jpg" width="720" height="900" controls muted playsinline preload="none" aria-label="Three firework bursts in pink, gold, green and blue over dark water that reflects their colours, being drawn in one stroke"></video></div>
+            <figcaption><h3>Fireworks over the harbour</h3><p>Every ray goes out and comes back, which is all a line that never lifts can do. The colour runs left to right, so each burst and its own reflection match.</p><p class="facts">592 points · 70 s · <a href="https://github.com/dogum/procedural-art/blob/main/skills/procedural-one-stroke/studies/fireworks_over_the_harbour.stroke">the stroke itself</a></p></figcaption>
+          </figure>
+          <figure id="reef-at-night">
+            <div class="frame"><video src="../media/os_reef_at_night.mp4" poster="../media/os_reef_at_night.jpg" width="720" height="900" controls muted playsinline preload="none" aria-label="A glowing jellyfish above a zebra-striped cuttlefish, with kelp and a sandy sea floor, being drawn in one stroke"></video></div>
+            <figcaption><h3>Reef at night</h3><p>One tentacle of the jellyfish becomes the arm of the cuttlefish, and the line ends at its W-shaped pupil.</p><p class="facts">685 points · 76 s · <a href="https://github.com/dogum/procedural-art/blob/main/skills/procedural-one-stroke/studies/reef_at_night.stroke">the stroke itself</a></p></figcaption>
+          </figure>
+      </div>
+    </section>
+    <section class="plate" aria-labelledby="m3">
+      <div class="margin">
+        <span class="pno">Ink</span>
+        <h2 id="m3">One dip</h2>
+        <p>A soft brush on absorbent paper, loaded once. The ink creeps along the fibres while it is wet, greys as it goes, and at the end the hair splits.</p>
+        <div class="data">The size of the dip was chosen first.</div>
+      </div>
+      <div class="main two">
+          <figure id="sleeping-cat-enso">
+            <div class="frame"><video src="../media/os_sleeping_cat_enso.mp4" poster="../media/os_sleeping_cat_enso.jpg" width="720" height="900" controls muted playsinline preload="none" aria-label="A cat curled asleep drawn as an enso circle of black ink that runs dry into streaks of fur, being drawn in one stroke"></video></div>
+            <figcaption><h3>Sleeping cat, one circle</h3><p>An enso is one dip and one circle. Here the circle is a cat, and the ink running out is its fur.</p><p class="facts">50 points · 20 s · <a href="https://github.com/dogum/procedural-art/blob/main/skills/procedural-one-stroke/studies/sleeping_cat_enso.stroke">the stroke itself</a></p></figcaption>
+          </figure>
+          <figure id="starfish-one-dip">
+            <div class="frame"><video src="../media/os_starfish_one_dip.mp4" poster="../media/os_starfish_one_dip.jpg" width="720" height="900" controls muted playsinline preload="none" aria-label="A starfish on wet sand in black ink, with waves above it in drier and drier brush, being drawn in one stroke"></video></div>
+            <figcaption><h3>Starfish, one dip</h3><p>The starfish takes the wet black and the sea gets what is left. About 7% is still in the brush at the horizon.</p><p class="facts">216 points · 38 s · <a href="https://github.com/dogum/procedural-art/blob/main/skills/procedural-one-stroke/studies/starfish_one_dip.stroke">the stroke itself</a></p></figcaption>
+          </figure>
+      </div>
+    </section>
+    <section class="plate" aria-labelledby="m4">
+      <div class="margin">
+        <span class="pno">Pencil</span>
+        <h2 id="m4">Never erased</h2>
+        <p>Graphite on toothed paper. Tone comes from pressing, from tilting the lead onto its side, and from the line crossing itself. The point goes blunt on the way.</p>
+        <div class="data">Nothing was prepared but the pencil.</div>
+      </div>
+      <div class="main two">
+          <figure id="winter-oak-depth-first">
+            <div class="frame"><video src="../media/os_winter_oak_depth_first.mp4" poster="../media/os_winter_oak_depth_first.jpg" width="720" height="900" controls muted playsinline preload="none" aria-label="A bare spreading oak in pencil on a low hill, being drawn in one stroke"></video></div>
+            <figcaption><h3>Winter oak, depth first</h3><p>A tree is walked the way a program walks one: out along every branch and twig, then back. The gap between out and back is the thickness of the limb.</p><p class="facts">763 points · 92 s · <a href="https://github.com/dogum/procedural-art/blob/main/skills/procedural-one-stroke/studies/winter_oak_depth_first.stroke">the stroke itself</a></p></figcaption>
+          </figure>
+          <figure id="sleeping-koala">
+            <div class="frame"><video src="../media/os_sleeping_koala.mp4" poster="../media/os_sleeping_koala.jpg" width="720" height="900" controls muted playsinline preload="none" aria-label="A fluffy koala asleep with its arms around a tree trunk, in pencil, being drawn in one stroke"></video></div>
+            <figcaption><h3>Sleeping koala</h3><p>A scribble until the last quarter of a minute, when the face arrives. The nose is last.</p><p class="facts">1,084 points · 88 s · <a href="https://github.com/dogum/procedural-art/blob/main/skills/procedural-one-stroke/studies/sleeping_koala.stroke">the stroke itself</a></p></figcaption>
+          </figure>
+      </div>
+    </section>
+    <section class="plate" aria-labelledby="m5">
+      <div class="margin">
+        <span class="pno">Watercolour</span>
+        <h2 id="m5">Water that moves on</h2>
+        <p>One brush of one paint, never refilled, made of a pigment that settles and one that travels. The water goes on moving after the brush has left.</p>
+        <div class="data">Parts of the sheet were damped with clean water before the stroke.</div>
+      </div>
+      <div class="main two">
+          <figure id="pines-into-fog">
+            <div class="frame"><video src="../media/os_pines_into_fog.mp4" poster="../media/os_pines_into_fog.jpg" width="720" height="900" controls muted playsinline preload="none" aria-label="Dark green pines, sharp at the top and dissolving into mist, paler with distance, being drawn in one stroke"></video></div>
+            <figcaption><h3>Pines into fog</h3><p>Nearest tree first. As the brush empties the trees grow pale, so the running out is the distance.</p><p class="facts">302 points · 62 s · <a href="https://github.com/dogum/procedural-art/blob/main/skills/procedural-one-stroke/studies/pines_into_fog.stroke">the stroke itself</a></p></figcaption>
+          </figure>
+          <figure id="bald-eagle">
+            <div class="frame"><video src="../media/os_bald_eagle.mp4" poster="../media/os_bald_eagle.jpg" width="720" height="900" controls muted playsinline preload="none" aria-label="A bald eagle banking with wings spread, its white head and tail left as bare paper against a grey-blue sky, being drawn in one stroke"></video></div>
+            <figcaption><h3>Bald eagle</h3><p>The white head and tail are paper that was painted around.</p><p class="facts">257 points · 58 s · <a href="https://github.com/dogum/procedural-art/blob/main/skills/procedural-one-stroke/studies/bald_eagle.stroke">the stroke itself</a></p></figcaption>
+          </figure>
+      </div>
+    </section>
+
+  <section class="note" id="stroke-file">
+    <h2>The picture is a text file</h2>
+    <p>This is the start of the cat. Each entry is <code>x y width</code> on a sheet 1080 wide and 1350 high; the whole animal is fifty of them.</p>
+    <pre>medium ink
+title Sleeping cat, one circle
+seconds 20
+dip 128000
+
+part asleep
+pace 5
+212 704 3; 220 684 7; 238 670 10; 258 676 9; 272 698 3; 286 722 2; 300 730 4; 313 735 16; ...</pre>
+    <p>The skill that made these, with the simulator and what was learned from the pieces that went wrong first, is <a href="https://github.com/dogum/procedural-art/tree/main/skills/procedural-one-stroke">procedural-one-stroke</a>.</p>
+  </section>
+</div>
+</body>
+</html>

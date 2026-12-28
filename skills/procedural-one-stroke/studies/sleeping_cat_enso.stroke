@@ -1,0 +1,18 @@
+medium ink
+title Sleeping cat, one circle
+seconds 20
+dip 128000
+-- An enso is one dip and one circle. Here the circle is a cat asleep: the face while the brush is wet and its
+-- point is sharp, then the back in a single sweep, and the ink running out is the fur.
+
+part asleep
+pace 5
+212 704 3; 220 684 7; 238 670 10; 258 676 9; 272 698 3; 286 722 2; 300 730 4; 313 735 16; 326 730 4; 340 722 2; 354 698 3; 368 676 9; 388 670 10; 406 684 7; 414 704 3
+
+part ears and cheek
+pace 5
+428 694 3; 436 652 6; 434 606 10; 424 560 12; 410 504 7; 403 494 5; 376 528 12; 346 558 15; 312 568 16; 278 567 15; 248 540 13; 218 500 7; 210 492 5; 202 536 12; 192 590 15; 176 650 16; 172 716 17; 190 780 19; 218 828 21
+
+part the back, one sweep
+pace 9
+262 878 46; 340 938 86; 440 984 116; 560 1006 138; 690 990 150; 802 930 156; 880 830 158; 908 700 158; 878 566 154; 794 466 148; 680 416 140; 570 420 122; 490 462 94; 452 520 54; 446 566 16; 448 592 5

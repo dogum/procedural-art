@@ -103,6 +103,16 @@ jobs:
         run: |
           SK="$GITHUB_WORKSPACE/skills/procedural-painting"
           for a in dog frog crow; do python "$SK/studies/sketch_$a.py" --height 300 --out out/sketch_$a.png; done
+      - name: One stroke (every study is one unbroken line; a look in each medium; a film)
+        working-directory: ${{ runner.temp }}
+        run: |
+          SK="$GITHUB_WORKSPACE/skills/procedural-one-stroke"
+          for f in "$SK"/studies/*.stroke; do python "$SK/scripts/onestroke.py" check "$f" > check.txt || { cat check.txt; exit 1; }; sed -n '1p;$p' check.txt; done
+          for n in rose_from_the_outside_in fireworks_over_the_harbour sleeping_cat_enso winter_oak_depth_first pines_into_fog; do
+            python "$SK/scripts/onestroke.py" look "$SK/studies/$n.stroke" --height 400 --cells 1 --out "out/one_stroke_$n.png"
+          done
+          python "$SK/scripts/onestroke.py" film "$SK/studies/sleeping_cat_enso.stroke" --height 240 --cells 1 --out out/one_stroke_cat.mp4 --work work/os
+          test -s out/one_stroke_cat.mp4 || ls work/os/*/00700.png      # no ffmpeg on the runner: frames kept
       - name: Watercolour (two studies on the second medium)
         working-directory: ${{ runner.temp }}
         run: |

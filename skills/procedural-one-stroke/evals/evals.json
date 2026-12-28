@@ -1,0 +1,42 @@
+{
+  "skill_name": "procedural-one-stroke",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "draw me a heron standing in reeds in one single brush stroke of ink, never lifting the brush, and give me a video of it being drawn. no AI image models please",
+      "expected_output": "An ink .stroke file placed by hand, a film (mp4) of the line being drawn and a still.",
+      "files": [],
+      "expectations": [
+        "Wrote a .stroke file with `medium ink` whose points are typed out, not emitted by a generator script",
+        "Ran onestroke.py check and it reported one stroke",
+        "Looked at a rendered draft and changed points at least once before filming",
+        "Delivered an mp4 and a still",
+        "Said that the size of the ink dip was chosen before the line began"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "one continuous pencil line of an elephant, kind of like those single line drawings but with real shading",
+      "expected_output": "A pencil .stroke study with broad tilted passes for tone and a finished PNG.",
+      "files": [],
+      "expectations": [
+        "Used `medium pencil`",
+        "Used wide low-pressure passes for tone as well as thin lines",
+        "The line never lifts (check passes)",
+        "Viewed at least one draft before the final"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "can you do another one like the koala one stroke thing, but a fox, whatever medium you think suits it",
+      "expected_output": "A one-stroke fox in a medium chosen with a stated reason.",
+      "files": [],
+      "expectations": [
+        "Named the medium and why it suits a fox",
+        "Read a study in that medium first",
+        "Produced a .stroke file that passes check",
+        "Delivered a film or a still and offered the other"
+      ]
+    }
+  ]
+}

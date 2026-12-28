@@ -24,4 +24,4 @@ The rendering cases need the shell tool, and the harness gives the shell tool on
 claude plugin eval . --allow-tools Write --runs 3 --ablation none   # read the skill-fired / no-skill graders
 ```
 
-Last run (3 Dec 2026, 3 runs per case): every should-trigger case fired its own skill 3 times out of 3, including `photoreal-lake-no-ai` (procedural-realism) beside the new `single-file-canvas-lake` (procedural-canvas); no should-not-trigger case fired any skill. The canvas case also passed its file and self-contained checks 3 times out of 3.
+Last run (3 Dec 2026, 3 runs per case): every should-trigger case fired its own skill 3 times out of 3, including `photoreal-lake-no-ai` (procedural-realism) beside the new `single-file-canvas-lake` (procedural-canvas); no should-not-trigger case fired any skill. The canvas case also passed its file and self-contained checks 3 times out of 3. The `one-stroke-ink-fish` case was added later and has not been run with the harness yet.
