@@ -18,7 +18,7 @@ Plain text. `--` starts a comment. The first line names the medium. Points are `
 | `part NAME` | all | names what follows |
 | `pace N` | all | seconds for the current part; the change of speed between parts is eased |
 | `tempo N` | all | multiplies the hand's own speed inside a part (1 is normal) |
-| `load P` | all | pressure 0..1 for the points after it that give none. In oil it is how much paint the hair carries: below about 0.65 it splits into dry locks |
+| `load P` | all | pressure 0..1 for the points after it that give none. In oil it is how much paint the hair carries: below about 0.65 it splits into dry locks. In ink and watercolour it is 1 unless you say otherwise |
 | `seed N` | all | the grain of the sheet and the hair of the brush |
 | `color NAME #RRGGBB` | oil | names a colour |
 | `paint A B FEED` | oil | from the next point the brush is fed A on its upper-left hairs and B on its lower-right; the change takes about FEED units of travel |
@@ -51,7 +51,7 @@ A coat over colour. The nib only removes. Up to about 5 units wide it is a point
 
 ## Ink
 
-The same locks of hair on absorbent paper with long kozo fibres. Every mark takes ink out of the brush in proportion to its area. What is left sets how black the line is, how wet, and how far the hair splits. While the paper is wet the ink creeps along the fibres, for a second or two, so slow wet touches grow a soft edge. Fine drawing belongs just after the dip only if a little creep is welcome.
+The same locks of hair on absorbent paper with long kozo fibres. Every mark takes ink out of the brush in proportion to its area. What is left sets how black the line is, how wet, and how far the hair splits. While the paper is wet the ink creeps along the fibres, for a second or two, so slow wet touches grow a soft edge. Width is how far the hair spreads; pressure below 1 is a lighter touch of the same width, which is greyer, breaks into dry hair and spends less of the dip. Fine drawing belongs just after the dip only if a little creep is welcome.
 
 ## Pencil
 
@@ -59,7 +59,7 @@ Graphite catches the crowns of the paper's tooth; pressure fills the valleys. A 
 
 ## Watercolour
 
-One brush, one paint, never refilled. The paint is two pigments: the heavy one settles into the hollows of the paper (granulation) and the light one travels, so a wet edge blooms in the second colour. Water flows from deep to shallow, is held at the edge of dry paper until it is deep enough to break over, and evaporates fastest at the rim, which draws pigment out into the dark line around a dried wash. On damp paper (`wet`) there is no edge at all. Early strokes are strong and late ones thin. It is simulated at one cell per pixel by default.
+One brush, one paint, never refilled. The paint is two pigments: the heavy one settles into the hollows of the paper (granulation) and the light one travels, so a wet edge blooms in the second colour. Water flows from deep to shallow, is held at the edge of dry paper until it is deep enough to break over, and evaporates fastest at the rim, which draws pigment out into the dark line around a dried wash. On damp paper (`wet`) there is no edge at all. Early strokes are strong and late ones thin. Pressure below 1 leaves less paint and water, skips the hollows of the paper and saves the brushload, so a pale distance does not have to wait for the brush to empty. It is simulated at one cell per pixel by default.
 
 ## The hand and the tool
 

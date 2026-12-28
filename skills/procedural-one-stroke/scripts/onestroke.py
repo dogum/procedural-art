@@ -216,6 +216,7 @@ def look(st, a):
 def film(st, a):
     """Frames are drawn in chunks; after each one the sheet is saved, so a killed run goes on where it stopped."""
     if not check(st): sys.exit(1)
+    for p in filter(None, (a.out, a.still)): Path(p).parent.mkdir(parents=True, exist_ok=True)   # before the work, not after it
     S, T, dist, idx = st.hand(); end = float(T[-1]); lead, lift, hold = 1.4, 1.1, HOLD.get(st.medium, 4.5); nf = int((lead + end + lift + hold) * FPS)
     ft = np.arange(nf) / FPS - lead; tc = np.clip(ft, 0, end); g = lambda c, s: gaussian_filter1d(np.interp(tc, T, S[:, c]), s, mode='nearest')
     x, y, w = np.interp(tc, T, S[:, 0]), np.interp(tc, T, S[:, 1]), g(2, 1.2); fx, fy, hx, hy = g(0, 2.2), g(1, 2.2), g(0, 8), g(1, 8)   # fingers, then the hand
@@ -267,7 +268,7 @@ def film(st, a):
         from PIL import Image
         Image.fromarray(sh.full().copy()).save(a.still, quality=93); print(a.still)
     if not ff: print(f'no ffmpeg: the frames are in {wd}'); return
-    Path(a.out).parent.mkdir(parents=True, exist_ok=True); (wd / 'list.txt').write_text(''.join(f"file '{s.name}'\n" for s in seg))
+    (wd / 'list.txt').write_text(''.join(f"file '{s.name}'\n" for s in seg))
     subprocess.run([ff, '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', str(wd / 'list.txt'), '-c', 'copy', '-movflags', '+faststart', a.out], check=True); print(a.out)
 
 

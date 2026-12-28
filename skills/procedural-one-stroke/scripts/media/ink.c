@@ -35,12 +35,13 @@ static void stroke(const float *s, int n, int *r) {
   rect_none(r);
   for (int i = 0; i < n; i++, s += SLEN) {
     float x = s[SX] * S, y = s[SY] * S, w = s[SWID] * S, R = w * 0.5f, ds = st.down ? hypotf(x - st.x, y - st.y) : 1;
+    float light = 1 - clampf(s[SPRESS], 0, 1);   // a light touch: fewer hairs reach the paper and less ink leaves them
     st.x = x, st.y = y, st.down = 1;
-    st.used += (ds / S) * (w / S) * (0.25f + 0.75f * left());   // every bit laid down leaves the brush
+    st.used += (ds / S) * (w / S) * (0.25f + 0.75f * left()) * (1 - 0.75f * light);   // every bit laid down leaves the brush
     float Q = left(), thin = 1 - sstep(8 * S, 30 * S, w);
     float load = 0.22f + 0.78f * sstep(-0.05f, 0.60f, Q), pinch = 0.25f + 0.75f * sstep(0.35f, 1.0f, load);
-    float dens = 0.26f + 1.34f * powf(Q, 0.85f);
-    load += (1 - load) * thin * 0.45f;
+    float dens = (0.26f + 1.34f * powf(Q, 0.85f)) * (1 - 0.60f * light);
+    load += (1 - load) * thin * 0.45f, load *= 1 - 0.55f * light;
     for (int b = 0; b < NB; b++) {
       const Hair *q = &B[b];
       float dx = q->cx + q->ox * pinch, dy = q->cy + q->oy * pinch;

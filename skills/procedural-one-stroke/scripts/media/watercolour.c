@@ -38,17 +38,19 @@ static void stroke(const float *s, int n, int *r) {
   rect_none(r);
   for (int i = 0; i < n; i++, s += SLEN) {
     float x = s[SX] * S, y = s[SY] * S, w = s[SWID] * S, R = w * 0.5f, ds = st.down ? hypotf(x - st.x, y - st.y) : 1;
-    st.x = x, st.y = y, st.down = 1, st.used += (ds / S) * (w / S);
+    float light = 1 - clampf(s[SPRESS], 0, 1);   // a light touch: less paint and water, and it rides over the hollows of the paper
+    st.x = x, st.y = y, st.down = 1, st.used += (ds / S) * (w / S) * (1 - 0.75f * light);
     float conc = 0.60f * expf(-st.used / 170000) + 0.074f * expf(-st.used / 1400000);   // the paint thins as the brush empties
+    conc *= 1 - 0.75f * light;
     float wet = 0.55f + 0.45f * expf(-st.used / 700000), dry = 1 - wet;
-    float hb = (0.40f + 0.45f * sstep(6 * S, 60 * S, w)) * wet, f = 1 - powf(0.10f, ds / (R * 1.2f));
+    float hb = (0.40f + 0.45f * sstep(6 * S, 60 * S, w)) * wet * (1 - 0.50f * light), f = 1 - powf(0.10f, ds / (R * 1.2f));
     int x0 = clampf(x - R - 2, 0, W - 1), x1 = clampf(x + R + 2, 0, W - 1), y0 = clampf(y - R - 2, 0, H - 1), y1 = clampf(y + R + 2, 0, H - 1);
     for (int j = y0; j <= y1; j++)
       for (int k = x0; k <= x1; k++) {
         size_t q = (size_t)j * W + k;
         float d = hypotf(k - x, j - y) + (paper[q] - 0.5f) * 1.6f * S, in = 1 - sstep(R - 1.1f * S, R + 0.5f * S, d), e = d / R;
         if (in <= 0) continue;
-        float a = f * in * sstep(0.02f, 0.30f, 1.10f - dry * 0.9f * (0.4f + 0.9f * e * e) - paper[q] * 0.55f * e);
+        float a = f * in * sstep(0.02f, 0.30f, 1.10f - dry * 0.9f * (0.4f + 0.9f * e * e) - paper[q] * (0.55f * e + 0.90f * light));
         if (hb > water[q]) water[q] += (hb - water[q]) * a;
         wa[q] += conc * a * 0.62f, wb[q] += conc * a * 0.62f * share;
       }

@@ -111,8 +111,16 @@ jobs:
           for n in rose_from_the_outside_in fireworks_over_the_harbour sleeping_cat_enso winter_oak_depth_first pines_into_fog; do
             python "$SK/scripts/onestroke.py" look "$SK/studies/$n.stroke" --height 400 --cells 1 --out "out/one_stroke_$n.png"
           done
-          python "$SK/scripts/onestroke.py" film "$SK/studies/sleeping_cat_enso.stroke" --height 240 --cells 1 --out out/one_stroke_cat.mp4 --work work/os
+          python "$SK/scripts/onestroke.py" film "$SK/studies/sleeping_cat_enso.stroke" --height 240 --cells 1 --out out/one_stroke_cat.mp4 --still out/one_stroke_stills/cat.png --work work/os
+          test -s out/one_stroke_stills/cat.png
           test -s out/one_stroke_cat.mp4 || ls work/os/*/00700.png      # no ffmpeg on the runner: frames kept
+          for m in oil scratchboard ink pencil watercolour; do      # pressure has to matter in every medium
+            for p in 0.3 1; do
+              printf 'medium %s\ncolor c 224488\npaint c\nload %s\n150 300 40; 500 260 60; 900 320 40; 850 600 20\n' $m $p > touch.stroke
+              python "$SK/scripts/onestroke.py" look touch.stroke --height 200 --cells 1 --dry 1 --out "out/touch_$p.png"
+            done
+            if cmp -s out/touch_0.3.png out/touch_1.png; then echo "$m ignores pressure"; exit 1; fi
+          done
       - name: Watercolour (two studies on the second medium)
         working-directory: ${{ runner.temp }}
         run: |
