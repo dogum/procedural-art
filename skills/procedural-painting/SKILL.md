@@ -141,4 +141,4 @@ Say so when a request lands here.
 - Likeness and anatomy. Figures from the 3D stage hold up to half length (pose, proportion, a plain face, mitten-like hands, a few folds); separate fingers, a gaze, real drapery and portraits of specific people are still out of reach.
 - The picture is only as good as the study. The engine will paint a badly drawn study beautifully and it will still be badly drawn. Spend the iterations there.
 - Fine lettering, architecture with exact perspective and anything that needs ruler precision fight the medium.
-- Three media: oil (`atelier.py`), watercolour (`aquarelle.py`) and charcoal (`fusain.py`). For gouache or ink finishes of an existing image use `paint.py` in `procedural-realism`.
+- Three media: oil (`atelier.py`), watercolour (`aquarelle.py`) and charcoal (`fusain.py`). For gouache or ink finishes of an existing image use `paint.py` in `procedural-realism`. For a picture drawn as one line that never lifts use `procedural-one-stroke`.

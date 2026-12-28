@@ -4,7 +4,7 @@
 
 **Real mountains, glass and paintings made with code and real elevation data. No image model.**
 
-Four Claude skills. Name any mountain on Earth and get an engraving, a woodcut, a photograph, or a painting of it. Name any subject and watch it painted in oils, stroke by stroke. Or ask for a whole landscape as one HTML file that draws itself in the browser.
+Five Claude skills. Name any mountain on Earth and get an engraving, a woodcut, a photograph, or a painting of it. Name any subject and watch it painted in oils, stroke by stroke. Or ask for a whole landscape as one HTML file that draws itself in the browser.
 
 <img src="docs/media/hero-orbit.gif" alt="Ararat drawn in moonlit ridgelines from real elevation data, orbiting slowly" width="840">
 
@@ -19,7 +19,7 @@ Four Claude skills. Name any mountain on Earth and get an engraving, a woodcut, 
 
 ---
 
-It started as an attempt to recreate an AI-generated header of Mount Ararat with math instead of a model, drawn from the real mountain's elevation. From there it grew into four skills:
+It started as an attempt to recreate an AI-generated header of Mount Ararat with math instead of a model, drawn from the real mountain's elevation. From there it grew into five skills:
 
 | Skill | What it makes |
 |---|---|
@@ -27,6 +27,7 @@ It started as an attempt to recreate an AI-generated header of Mount Ararat with
 | **[procedural-realism](skills/procedural-realism)** | Photographic terrain (sky, haze, snow, lakes, forests, city lights, sun timelapses), a path tracer for glass and metal still lifes, and a painterly finisher for any image. |
 | **[procedural-painting](skills/procedural-painting)** | An original oil painting of any subject, composed in code and laid as simulated brush strokes with real pigment mixing and impasto, plus a film of the canvas being painted. |
 | **[procedural-canvas](skills/procedural-canvas)** | A whole landscape as one self-contained HTML file: Canvas and plain JavaScript, no images, no libraries, no network. The browser computes every pixel in a few seconds, and the mountain can be the real one, from elevation baked into the file. |
+| **[procedural-one-stroke](skills/procedural-one-stroke)** | A picture drawn as one line that never lifts, in simulated oil, scratchboard, ink, pencil or watercolour, and a film of it being drawn. |
 
 Every terrain pixel comes from SRTM-derived elevation, numpy and physics. Nothing is downloaded except elevation tiles, and no generative model is involved at any step.
 
@@ -248,6 +249,37 @@ Codex's is the most photographic, with the largest and most detailed mountain an
 
 <img src="docs/media/cv_matterhorn.jpg" alt="The Matterhorn mirrored in the Riffelsee on a clear morning" width="840">
 
+## One stroke, never lifted
+
+<img src="docs/media/os_cat.gif" align="right" width="300" alt="A sleeping cat being drawn as one circle of ink by a bamboo brush that runs dry">
+
+Each of these is a single line: the tool touches the sheet once and leaves it once. Claude typed where the hand goes, point by point (position, width, pressure), and the code worked out only what the medium does along the way. The cat is one dip of ink and [fifty points](skills/procedural-one-stroke/studies/sleeping_cat_enso.stroke). The koala is 1,084, and the first attempts at most of them were bad; what went wrong and how it was fixed is [written down](skills/procedural-one-stroke/references/composing.md#what-went-wrong-and-the-fix).
+
+The pictures that work best let the medium tell the story. A rose is a spiral, so the brush winds in to its heart. A firework's rays go out and come back, which is all a line that never lifts can do. An oak is walked depth first, out along every twig and back. The pines are painted nearest first with one brushload, so as the paint runs out the trees fade into the distance.
+
+**[Watch all ten being drawn](https://dogum.github.io/procedural-art/one-stroke/)**
+
+<br clear="right">
+
+<table>
+<tr>
+<td width="20%"><a href="https://dogum.github.io/procedural-art/one-stroke/#rose-from-the-outside-in"><img src="docs/media/os_rose_from_the_outside_in.jpg" alt="A red rose in thick oil paint on a dark green ground"></a><br>Oil</td>
+<td width="20%"><a href="https://dogum.github.io/procedural-art/one-stroke/#fireworks-over-the-harbour"><img src="docs/media/os_fireworks_over_the_harbour.jpg" alt="Three fireworks over water, scratched out of black"></a><br>Scratchboard</td>
+<td width="20%"><a href="https://dogum.github.io/procedural-art/one-stroke/#sleeping-cat-enso"><img src="docs/media/os_sleeping_cat_enso.jpg" alt="A sleeping cat as one circle of ink"></a><br>Ink</td>
+<td width="20%"><a href="https://dogum.github.io/procedural-art/one-stroke/#winter-oak-depth-first"><img src="docs/media/os_winter_oak_depth_first.jpg" alt="A bare oak in pencil"></a><br>Pencil</td>
+<td width="20%"><a href="https://dogum.github.io/procedural-art/one-stroke/#pines-into-fog"><img src="docs/media/os_pines_into_fog.jpg" alt="Pines dissolving into fog in watercolour"></a><br>Watercolour</td>
+</tr>
+<tr>
+<td width="20%"><a href="https://dogum.github.io/procedural-art/one-stroke/#squirrel-at-sunrise"><img src="docs/media/os_squirrel_at_sunrise.jpg" alt="A squirrel on a bough at sunrise in oil"></a><br>Oil</td>
+<td width="20%"><a href="https://dogum.github.io/procedural-art/one-stroke/#reef-at-night"><img src="docs/media/os_reef_at_night.jpg" alt="A jellyfish and a cuttlefish glowing on black"></a><br>Scratchboard</td>
+<td width="20%"><a href="https://dogum.github.io/procedural-art/one-stroke/#starfish-one-dip"><img src="docs/media/os_starfish_one_dip.jpg" alt="A starfish and waves in one dip of ink"></a><br>Ink</td>
+<td width="20%"><a href="https://dogum.github.io/procedural-art/one-stroke/#sleeping-koala"><img src="docs/media/os_sleeping_koala.jpg" alt="A koala asleep on a tree in pencil"></a><br>Pencil</td>
+<td width="20%"><a href="https://dogum.github.io/procedural-art/one-stroke/#bald-eagle"><img src="docs/media/os_bald_eagle.jpg" alt="A bald eagle in watercolour, its white head bare paper"></a><br>Watercolour</td>
+</tr>
+</table>
+
+What was prepared before the line began: the colour under the scratchboard's black, clean water on parts of the watercolour paper, and the size of the ink dip. What no real hand could do: the oil brush is fed new colours while it stays on the canvas.
+
 ## Install
 
 ### Claude Code (recommended)
@@ -257,11 +289,11 @@ Codex's is the most photographic, with the largest and most detailed mountain an
 /plugin install procedural-art@procedural-art
 ```
 
-All four skills install together. Updates arrive with `/plugin update`.
+All five skills install together. Updates arrive with `/plugin update`.
 
 ### Claude.ai, Cowork, cloud sessions
 
-1. Download `procedural-terrain-art.skill`, `procedural-realism.skill`, `procedural-painting.skill` and `procedural-canvas.skill` from the [latest release](https://github.com/dogum/procedural-art/releases/latest).
+1. Download `procedural-terrain-art.skill`, `procedural-realism.skill`, `procedural-painting.skill`, `procedural-canvas.skill` and `procedural-one-stroke.skill` from the [latest release](https://github.com/dogum/procedural-art/releases/latest).
 2. Open Claude.ai → Settings → Capabilities → Skills.
 3. Upload each file. Re-upload to update.
 
@@ -274,7 +306,7 @@ cp -r procedural-art/skills/procedural-* ~/.claude/skills/
 pip install -r procedural-art/requirements.txt
 ```
 
-**Requirements:** Python 3 with numpy, scipy, pillow, matplotlib and contourpy (`requirements.txt`); ffmpeg for videos; network access to AWS Terrain Tiles for elevation (no key), and for a city at night to the OpenStreetMap Overpass API (cached after the first run). Everything runs on CPU.
+**Requirements:** Python 3 with numpy, scipy, pillow, matplotlib and contourpy (`requirements.txt`); ffmpeg for videos; a C compiler for the one-stroke skill; network access to AWS Terrain Tiles for elevation (no key), and for a city at night to the OpenStreetMap Overpass API (cached after the first run). Everything runs on CPU.
 
 ## Try these
 
@@ -293,6 +325,7 @@ Once installed, just ask. The skills look up the summit and a real viewpoint, fe
 - *"An oil still life of pears and a copper pot. No image model."*
 - *"Paint someone reading by a window, light across the floor, and build it in 3D first so the perspective is right."*
 - *"A sunset timelapse of Rainier from Seattle as a moving oil painting."*
+- *"Draw a heron in one brush stroke, one dip of ink, and film it."*
 
 Or run the scripts yourself. From any writable folder, with `SK` pointing at the installed skill:
 
@@ -340,10 +373,11 @@ One CPU core:
 | Original oil painting, 2400 × 1600, 30k–80k strokes | 1–3 min (10–20 s per look at an 800 px draft) |
 | The same painting live in a browser (the easel page) | 10–25 s |
 | A moving painting, 241 frames at 1200 × 400 | ~20 min on 3 cores, after the timelapse frames (~30 min with `--blend 4`) |
+| A one-stroke film, 1080 × 1350, on 2 cores | 1–2 min (watercolour 4–5; resumable) |
 
 ## Limits
 
-What works and what doesn't: light, atmosphere, glass, metal and real terrain at a distance look right. Trees, houses and walls within about 60 m look rendered rather than photographed; city buildings are boxes with guessed heights; paintings soften fine detail on noisy sources; organic shapes like petals are out of reach for the path tracer. Paintings from imagination are only as good as their drawing: figures from the 3D stage hold up to half length, with a plain face, mitten-like hands and a few folds; separate fingers, a gaze, real drapery and likenesses are still out of reach. Watercolours get the paper, the transparency and the edges right, but the mottling inside a wash is soft at full size, and a mountain painted without the renderer's buffers is split into planes by tone alone. The skills say so when a request lands there.
+What works and what doesn't: light, atmosphere, glass, metal and real terrain at a distance look right. Trees, houses and walls within about 60 m look rendered rather than photographed; city buildings are boxes with guessed heights; paintings soften fine detail on noisy sources; organic shapes like petals are out of reach for the path tracer. Paintings from imagination are only as good as their drawing: figures from the 3D stage hold up to half length, with a plain face, mitten-like hands and a few folds; separate fingers, a gaze, real drapery and likenesses are still out of reach. Watercolours get the paper, the transparency and the edges right, but the mottling inside a wash is soft at full size, and a mountain painted without the renderer's buffers is split into planes by tone alone. A line that never lifts has to cross a face to reach the other eye, so one-stroke faces are small, closed-eyed or in profile. The skills say so when a request lands there.
 
 ## Repository layout
 
@@ -353,9 +387,10 @@ skills/
   procedural-terrain-art/     SKILL.md, scripts/, references/, assets/studio_template.html, evals/
   procedural-realism/         SKILL.md, scripts/, references/, scenes/*.json, evals/
   procedural-canvas/          SKILL.md, scripts/ (render_headless.js, bake_dem.py), assets/ (a finished piece), references/
+  procedural-one-stroke/      SKILL.md, scripts/ (onestroke.py, media/*.c: the five media), studies/*.stroke, references/, evals/
   procedural-painting/        SKILL.md, scripts/ (atelier.py: the paint simulator; stage.py; sitting.py; motion.py; repaint.py; tape.py), studies/*.py, references/
 evals/                        claude plugin eval cases (should-trigger, should-not-trigger)
-docs/                         GitHub Pages: the showcase, the Any mountain app (docs/app), the easel (docs/paint), the one-file landscapes (docs/canvas), five studios, media
+docs/                         GitHub Pages: the showcase, the Any mountain app (docs/app), the easel (docs/paint), the one-file landscapes (docs/canvas), the one-stroke films (docs/one-stroke), five studios, media
 scripts/                      build-skills.sh (the Claude.ai packages), build-app.py (docs/app/engine.js), regression_terrain.py
 ```
 
@@ -367,7 +402,7 @@ The two terrain skills ship the same `scripts/dem.py`; the build refuses to pack
 claude plugin eval . --allow-tools Write Bash
 ```
 
-Six should-trigger cases produce real drafts and have an LLM judge look at the result; six should-not-trigger cases (Blender settings, a Midjourney prompt, a QGIS how-to, a plain fact, real oil-paint advice, a three.js question) assert no skill fires. Each of the three Python skills also carries skill-creator evals. See [evals/README.md](evals/README.md).
+Seven should-trigger cases produce real drafts and have an LLM judge look at the result; six should-not-trigger cases (Blender settings, a Midjourney prompt, a QGIS how-to, a plain fact, real oil-paint advice, a three.js question) assert no skill fires. Most of the skills also carry skill-creator evals. See [evals/README.md](evals/README.md).
 
 ## Contributing
 

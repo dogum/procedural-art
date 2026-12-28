@@ -4,7 +4,7 @@ Thanks for helping. The bar: the skills should make better pictures, stay honest
 
 ## Layout
 
-- `skills/procedural-terrain-art/`, `skills/procedural-realism/` and `skills/procedural-painting/`: each has a `SKILL.md` (in context whenever the skill fires, so keep it lean), `references/` (read on demand), and `scripts/`.
+- `skills/*/` (terrain-art, realism, painting, canvas, one-stroke): each has a `SKILL.md` (in context whenever the skill fires, so keep it lean), `references/` (read on demand), and `scripts/`.
 - `skills/*/scripts/dem.py` is shared code and must stay byte-identical in the two terrain skills. Edit one, copy it over the other.
 - `evals/` holds `claude plugin eval` cases; `skills/*/evals/` holds skill-creator evals. `docs/` is the GitHub Pages site. `scripts/` holds the build and the terrain regression sheet.
 

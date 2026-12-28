@@ -49,3 +49,4 @@ jobs:
             dist/procedural-realism.skill
             dist/procedural-painting.skill
             dist/procedural-canvas.skill
+            dist/procedural-one-stroke.skill
